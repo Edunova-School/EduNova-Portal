@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 
 import logoVertical from "../../assets/EDUNOVA VERTICAL.webp";
-
+import { logout } from "../../lib/api";
 interface StaffSidebarProps {
   onClose?: () => void;
   onLogout?: () => Promise<void> | void;
@@ -99,28 +99,26 @@ export default function StaffSidebar({
     );
   };
 
-  const handleLogout = async () => {
-    if (loggingOut) return;
+const handleLogout = async () => {
+  if (loggingOut) return;
 
-    setLoggingOut(true);
+  setLoggingOut(true);
 
-    try {
-      if (onLogout) {
-        await onLogout();
-      } else {
-        // Connect your staff logout API here.
-        // Do not use the student logout endpoint unless
-        // your backend explicitly supports it for staff.
-        navigate("/", { replace: true });
-      }
-    } catch (error) {
-      console.error("Staff logout failed:", error);
-    } finally {
-      setLoggingOut(false);
-      setConfirmingLogout(false);
-      onClose?.();
+  try {
+    if (onLogout) {
+      await onLogout();
+    } else {
+      logout();
+      navigate("/", { replace: true });
     }
-  };
+  } catch (error) {
+    console.error("Staff logout failed:", error);
+  } finally {
+    setLoggingOut(false);
+    setConfirmingLogout(false);
+    onClose?.();
+  }
+};
 
   const renderNavigationLink = (
     item: {

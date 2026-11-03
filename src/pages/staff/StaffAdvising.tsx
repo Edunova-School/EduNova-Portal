@@ -22,10 +22,6 @@ import {
   Phone,
   ArrowUpRight,
 } from "lucide-react";
-
-import StaffHeader from "../../components/staffs/StaffHeader";
-import StaffSidebar from "../../components/staffs/StaffSidebar";
-
 type AcademicStatus = "Good Standing" | "Needs Attention" | "At Risk";
 
 type AdvisingNote = {
@@ -539,36 +535,11 @@ export default function StaffAdvising() {
   };
 
   return (
-    <div className=" overflow-hidden bg-slate-50 text-slate-900">
-                      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 overflow-hidden lg:block">
-                        <StaffSidebar />
-                      </aside>
-            
-                  <div className="ml-0 flex h-full min-w-0 flex-col lg:ml-64">
-                    <StaffHeader
-                      
-                    />
-
+    <div>
         <main className="px-4 py-6 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-7xl space-y-6">
             {/* Page heading */}
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <div className="mb-2 flex items-center gap-2 text-sm text-slate-500">
-                  <span>Dashboard</span>
-                  <span>/</span>
-                  <span className="text-blue-700">Academic Advising</span>
-                </div>
-
-                <h1 className="text-2xl font-bold text-slate-900">
-                  Academic Advising
-                </h1>
-
-                <p className="mt-1 text-sm text-slate-500">
-                  Monitor student progress, provide guidance and manage advising activities.
-                </p>
-              </div>
-
               <button
                 onClick={exportAdvisees}
                 className="flex items-center justify-center gap-2 rounded-lg bg-blue-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-800"
@@ -1456,6 +1427,5 @@ export default function StaffAdvising() {
           </div>
         </main>
       </div>
-    </div>
   );
 }

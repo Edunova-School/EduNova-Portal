@@ -1,8 +1,8 @@
 import { FileDown } from "lucide-react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-// import logo from '../assets/edunova-logo.webp'
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Search,
   BookOpen,
@@ -18,10 +18,6 @@ import {
   RefreshCw,
   Undo2,
 } from "lucide-react";
-
-import Sidebar from "../components/sidebar";
-import Header from "../components/header";
-
 import {
   getStudentCourses,
   getAvailableStudentCourses,
@@ -373,62 +369,87 @@ const getFirstText = (...values: unknown[]): string => {
   return "Not provided";
 };
 export default function Course() {
-  const [registeredCourses, setRegisteredCourses] = useState<CourseRecord[]>([]);
-  const [availableCourses, setAvailableCourses] = useState<CourseRecord[]>([]);
-  const [pendingAdditions, setPendingAdditions] = useState<CourseRecord[]>([]);
-  const [pendingDrops, setPendingDrops] = useState<CourseRecord[]>([]);
+  const queryClient = useQueryClient();
 
-  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
-  const [search, setSearch] = useState("");
-  const [selectedCourse, setSelectedCourse] = useState<CourseRecord | null>(null);
+const [pendingAdditions, setPendingAdditions] = useState<CourseRecord[]>([]);
+const [pendingDrops, setPendingDrops] = useState<CourseRecord[]>([]);
 
-  const [creditSummary, setCreditSummary] = useState<{
-  minimum_units?: number | string | null;
-  maximum_units?: number | string | null;
-} | null>(null);
+const [search, setSearch] = useState("");
+const [selectedCourse, setSelectedCourse] = useState<CourseRecord | null>(null);
 
-  const [loading, setLoading] = useState(true);
-  const [savingChanges, setSavingChanges] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+const [savingChanges, setSavingChanges] = useState(false);
+const [error, setError] = useState("");
+const [notice, setNotice] = useState("");
+  
+const registeredCoursesQuery = useQuery({
+  queryKey: ["student-courses"],
+  queryFn: getStudentCourses,
+});
 
-const loadCourses = useCallback(async () => {
-  setLoading(true);
-  setError("");
+const availableCoursesQuery = useQuery({
+  queryKey: ["available-student-courses"],
+  queryFn: async () => {
+    return await getAvailableStudentCourses();
+  },
+});
 
-  try {
-    const [registeredResult, availableResult, dashboardResult] =
-      await Promise.all([
-        getStudentCourses(),
-        getAvailableStudentCourses(),
-        getStudentDashboard(),
-      ]);
+const dashboardQuery = useQuery({
+  queryKey: ["studentDashboard"],
+  queryFn: getStudentDashboard,
+});
 
-    setRegisteredCourses(getArray(registeredResult));
-    setAvailableCourses(getArray(availableResult));
-    setDashboard(getDashboardData(dashboardResult));
-
-    const courseData = registeredResult?.data ?? registeredResult;
-
-    setCreditSummary(
-  courseData?.credit_summary
-    ? {
-        ...courseData.credit_summary,
-        academic_session: courseData.academic_session,
-        semester: courseData.semester,
-      }
-    : null
+const registeredCourses = useMemo(
+  () => getArray(registeredCoursesQuery.data),
+  [registeredCoursesQuery.data]
 );
-  } catch (err: unknown) {
-    setError(getErrorMessage(err));
-  } finally {
-    setLoading(false);
-  }
-}, []);
 
-  useEffect(() => {
-    void loadCourses();
-  }, [loadCourses]);
+const availableCourses = useMemo(
+  () => getArray(availableCoursesQuery.data),
+  [availableCoursesQuery.data]
+);
+
+const dashboard = useMemo(
+  () => getDashboardData(dashboardQuery.data),
+  [dashboardQuery.data]
+);
+
+const registeredResult = registeredCoursesQuery.data;
+
+const courseData =
+  registeredResult &&
+  typeof registeredResult === "object" &&
+  "data" in registeredResult
+    ? registeredResult.data ?? registeredResult
+    : registeredResult;
+
+const creditSummary =
+  courseData &&
+  typeof courseData === "object" &&
+  "credit_summary" in courseData
+    ? courseData.credit_summary
+    : null;
+
+const loading =
+  registeredCoursesQuery.isLoading ||
+  availableCoursesQuery.isLoading ||
+  dashboardQuery.isLoading;
+
+const queryError =
+  registeredCoursesQuery.error ??
+  availableCoursesQuery.error ??
+  dashboardQuery.error;
+
+const refreshCourses = async () => {
+  await Promise.all([
+    registeredCoursesQuery.refetch(),
+    availableCoursesQuery.refetch(),
+    dashboardQuery.refetch(),
+  ]);
+};
+
+  // useEffect(() => {
+  //   void loadCourses();
+  // }, [loadCourses]);
 
   const academics = dashboard?.academics ?? {};
 
@@ -676,8 +697,17 @@ await registerStudentCourse({
     setPendingAdditions([]);
     setPendingDrops([]);
     setSelectedCourse(null);
+    await queryClient.invalidateQueries({
+  queryKey: ["student-courses"],
+});
 
-    await loadCourses();
+await queryClient.invalidateQueries({
+  queryKey: ["available-student-courses"],
+});
+
+await queryClient.invalidateQueries({
+  queryKey: ["studentDashboard"],
+});
 
     setNotice(
       "Your course registration changes were submitted successfully."
@@ -691,7 +721,17 @@ await registerStudentCourse({
         : message
     );
 
-    await loadCourses();
+    await Promise.all([
+  queryClient.invalidateQueries({
+    queryKey: ["student-courses"],
+  }),
+  queryClient.invalidateQueries({
+    queryKey: ["available-student-courses"],
+  }),
+  queryClient.invalidateQueries({
+    queryKey: ["studentDashboard"],
+  }),
+]);
   } finally {
     setSavingChanges(false);
   }
@@ -1064,63 +1104,27 @@ await registerStudentCourse({
   }
 };
   return (
-    <div className="flex min-h-screen">
-      <aside className="hidden w-72 shrink-0 lg:block">
-        <div className="sticky top-0 h-screen">
-          <Sidebar />
-        </div>
-      </aside>
-
-      <main className="min-h-screen min-w-0 flex-1 bg-[#F6F6F2]">
-        <Header />
-
+    <div>
+      <main>
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-4 md:px-8">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <span className="font-mono text-xs uppercase tracking-[0.2em] text-black/40">
-                {session}
-                {semester ? ` · ${semester}` : ""}
-              </span>
+          {(error || queryError) && (
+  <div
+    role="alert"
+    className="flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+  >
+    <span>
+      {error || getErrorMessage(queryError)}
+    </span>
 
-              <h1 className="mt-2 font-serif text-2xl font-semibold text-black md:text-3xl">
-                Course Management
-              </h1>
-
-              <p className="mt-2 max-w-xl text-sm text-black/55">
-                Add courses to your selection, review your registration, and
-                submit your changes when you're ready.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => void loadCourses()}
-              disabled={loading || savingChanges}
-              className="inline-flex items-center gap-2 rounded-lg border border-black/10 bg-white px-4 py-2.5 text-sm hover:bg-black/[0.03] disabled:opacity-50"
-            >
-              <RefreshCw
-                size={15}
-                className={loading ? "animate-spin" : ""}
-              />
-              Refresh
-            </button>
-          </div>
-
-          {error && (
-            <div
-              role="alert"
-              className="flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-            >
-              <span>{error}</span>
-              <button
-                type="button"
-                onClick={() => setError("")}
-                aria-label="Dismiss error"
-              >
-                <X size={16} />
-              </button>
-            </div>
-          )}
+    <button
+      type="button"
+      onClick={() => setError("")}
+      aria-label="Dismiss error"
+    >
+      <X size={16} />
+    </button>
+  </div>
+)}
 
           {notice && (
             <div
@@ -1199,17 +1203,16 @@ await registerStudentCourse({
               </div>
 
               <div>
-                <p>
-  Minimum required:{" "}
-  {minimumUnits !== null ? `${minimumUnits} units` : "Not provided"}
-</p>
+                <p className="text-xs text-black/50">Minimum required:</p>
+                <p className="mt-1 text-2xl font-semibold text-black">
+                  {minimumUnits !== null ? `${minimumUnits} units` : "--"}
+                </p>
               </div>
-
               <div>
-                <p>
-  Maximum allowed:{" "}
-  {maximumUnits !== null ? `${maximumUnits} units` : "Not provided"}
-</p>
+                <p className="text-xs text-black/50">Maximum allowed:</p>
+                <p className="mt-1 text-2xl font-semibold text-black">
+                  {maximumUnits !== null ? `${maximumUnits} units` : "--"}
+                </p>
               </div>
             </div>
 
@@ -1604,7 +1607,7 @@ await registerStudentCourse({
 
   <button
     type="button"
-    onClick={() => void loadCourses()}
+    onClick={() => void refreshCourses()}
     disabled={loading || savingChanges}
     className="inline-flex items-center gap-2 rounded-lg border border-black/10 bg-white px-4 py-2.5 text-sm hover:bg-black/[0.03] disabled:opacity-50"
   >

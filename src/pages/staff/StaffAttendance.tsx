@@ -23,8 +23,7 @@ import {
   FileText,
 } from "lucide-react";
 
-import StaffHeader from "../../components/staffs/StaffHeader";
-import StaffSidebar from "../../components/staffs/StaffSidebar";
+
 
 import {
   getStaffAttendanceCourses,
@@ -861,17 +860,7 @@ export default function StaffAttendance() {
   };
 
   return (
-    <div className="h-screen overflow-hidden bg-slate-50 text-slate-900">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 overflow-hidden lg:block">
-        <StaffSidebar />
-      </aside>
-
-      <div className="ml-0 flex h-full min-w-0 flex-col lg:ml-64">
-        <StaffHeader
-          staffName="Edwin Adeyi-Samuel"
-          staffRole="Lecturer"
-        />
-
+    <div>
         <main className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-[1600px] p-4 sm:p-6 lg:p-8">
             <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -1340,6 +1329,5 @@ export default function StaffAttendance() {
           </div>
         </main>
       </div>
-    </div>
   );
 }

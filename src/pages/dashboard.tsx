@@ -15,8 +15,6 @@ import {
 } from "lucide-react";
 
 import { getStudentDashboard } from "../lib/api";
-import Header from "../components/header";
-import Sidebar from "../components/sidebar";
 import ed from "../assets/ed.webp";
 
 const quickActions = [
@@ -152,19 +150,8 @@ export default function Dashboard() {
   const studentStatus = student.status ?? "ACTIVE";
 
   return (
-    <div className="min-h-screen bg-[#F6F6F2]">
-      <div className="flex">
-        <aside className="hidden lg:block w-72">
-          <div className="sticky top-0 h-screen">
-            <Sidebar />
-          </div>
-        </aside>
-
-        <div className="flex-1 min-w-0">
-          <Header />
-
+    <div>
           <main className="px-4 md:px-8 py-6 max-w-6xl mx-auto flex flex-col gap-6">
-            {/* Student profile */}
             <section className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#0B1524] via-[#14263F] to-[#1E3A8A]">
               <div className="absolute -top-24 -right-24 w-64 h-64 bg-[#B8901F]/20 rounded-full blur-3xl" />
               <div className="absolute -bottom-24 -left-24 w-64 h-64 bg-[#1E3A8A]/30 rounded-full blur-3xl" />
@@ -450,8 +437,8 @@ export default function Dashboard() {
               {String(finance.outstanding_amount ?? 0)}
             </div>
           </main>
-        </div>
-      </div>
+
+
     </div>
   );
 }

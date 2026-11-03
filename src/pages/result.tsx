@@ -1,8 +1,6 @@
 import { useState } from "react"
 import { ChevronDown, Download, Printer, Lock, CheckCircle2, Clock, TrendingUp, MessageSquareQuote,} from "lucide-react"
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer} from "recharts"
-import Sidebar from "../components/sidebar"
-import Header from "../components/header"
 
 const summaryCards = [
   { label: "Current CGPA", value: "4.32" },
@@ -88,23 +86,7 @@ function Dropdown({ label, value, options }: { label: string; value: string; opt
 export default function Results() {
   const standing = standingStyles[academicStanding]
   return (
-    <div className="bg-[#F6F6F2] min-h-screen">
-      <div className="flex">
-        <aside className="hidden lg:block w-72">
-          <div className="sticky top-0 h-screen">
-            <Sidebar />
-          </div>
-        </aside>
-        <div className="flex-1">
-          <Header />
           <div className="px-4 md:px-8 py-8 max-w-5xl mx-auto flex flex-col gap-6">
-        <div>
-          <span className="font-mono text-xs tracking-[0.2em] uppercase text-black/40">Academics</span>
-          <h1 className="font-serif text-2xl md:text-3xl font-semibold text-black mt-2">Results</h1>
-          <p className="font-sans text-black/55 text-sm mt-2 max-w-xl">
-            View your semester results, academic performance, and cumulative GPA.
-          </p>
-        </div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {summaryCards.map((card, i) => (
             <div key={i} className="bg-white rounded-2xl border border-black/5 p-5">
@@ -279,8 +261,5 @@ export default function Results() {
           </>
         )}
       </div>
-        </div>
-      </div>
-    </div>
   )
 }

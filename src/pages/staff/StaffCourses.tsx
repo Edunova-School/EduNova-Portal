@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import {useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
   BookOpen,
@@ -11,9 +12,6 @@ import {
   FileText,
   MoreHorizontal,
 } from "lucide-react";
-
-import StaffHeader from "../../components/staffs/StaffHeader";
-import StaffSidebar from "../../components/staffs/StaffSidebar";
 import { getStaffCourses } from "../../lib/api";
 
 type CourseStatus = "IN_PROGRESS" | "UPCOMING" | "COMPLETED";
@@ -486,119 +484,43 @@ function CourseCard({ course }: { course: StaffCourse }) {
 }
 
 export default function StaffCourses() {
-  const [data, setData] = useState<CoursesResponse | null>(null);
-
-  const [loading, setLoading] = useState(true);
-  // const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState("");
-
   const [sessionId, setSessionId] = useState("");
   const [semesterId, setSemesterId] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [searchTerm, setSearchTerm] = useState("");
-  const [retryKey, setRetryKey] = useState(0);
+const {
+  data,
+  isLoading: loading,
+  isError,
+  error,
+  refetch,
+} = useQuery<CoursesResponse>({
+  queryKey: [
+    "staff-courses",
+    sessionId,
+    semesterId,
+    statusFilter,
+  ],
 
-  // const loadCourses = useCallback(async () => {
-  //   setError("");
+  queryFn: async () => {
+    const response = await getStaffCourses({
+      session_id: sessionId || undefined,
+      semester_id: semesterId || undefined,
+      status:
+        statusFilter === "All"
+          ? undefined
+          : (statusFilter as CourseStatus),
+    });
 
-  //   try {
-  //     const response = await getStaffCourses({
-  //       session_id: sessionId || undefined,
-  //       semester_id: semesterId || undefined,
-  //       status:
-  //         statusFilter === "All"
-  //           ? undefined
-  //           : (statusFilter as CourseStatus),
-  //     });
+    const payload = (
+      response as unknown as {
+        data?: CoursesResponse;
+      } & Partial<CoursesResponse>
+    ).data ?? (response as unknown as CoursesResponse);
 
-  //     // Support either a direct response or a standard { data: ... } wrapper.
-  //     const payload = (
-  //       response as unknown as {
-  //         data?: CoursesResponse;
-  //       } & Partial<CoursesResponse>
-  //     ).data ?? (response as unknown as CoursesResponse);
-
-  //     setData(payload);
-
-  //     if (!sessionId) {
-  //       const defaultSession =
-  //         payload.selected_session_id ??
-  //         payload.current_session?.id ??
-  //         "";
-
-  //       if (defaultSession) setSessionId(defaultSession);
-  //     }
-
-  //     if (!semesterId && payload.selected_semester_id) {
-  //       setSemesterId(payload.selected_semester_id);
-  //     }
-  //   } catch (err) {
-  //     setError(
-  //       err instanceof Error
-  //         ? err.message
-  //         : "Unable to load your courses. Please try again.",
-  //     );
-  //   }
-  // }, [sessionId, semesterId, statusFilter]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const run = async () => {
-      setLoading(true);
-      setError("");
-
-      try {
-        const response = await getStaffCourses({
-          session_id: sessionId || undefined,
-          semester_id: semesterId || undefined,
-          status:
-            statusFilter === "All"
-              ? undefined
-              : (statusFilter as CourseStatus),
-        });
-
-        if (cancelled) return;
-
-        const payload = (
-          response as unknown as {
-            data?: CoursesResponse;
-          } & Partial<CoursesResponse>
-        ).data ?? (response as unknown as CoursesResponse);
-
-        setData(payload);
-
-        if (!sessionId) {
-          const defaultSession =
-            payload.selected_session_id ??
-            payload.current_session?.id ??
-            "";
-
-          if (defaultSession) setSessionId(defaultSession);
-        }
-
-        if (!semesterId && payload.selected_semester_id) {
-          setSemesterId(payload.selected_semester_id);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Unable to load your courses. Please try again.",
-          );
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-
-    run();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [sessionId, semesterId, statusFilter, retryKey]);
+    return payload;
+  },
+});
 
   const courses = useMemo(
     () =>
@@ -626,15 +548,7 @@ export default function StaffCourses() {
 
   const summary = data?.summary ?? EMPTY_SUMMARY;
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50">
-      <StaffSidebar />
-
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <StaffHeader
-          staffName="Edwin Adeyi-Samuel"
-          staffRole="Lecturer"
-        />
-
+    <div>
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto max-w-7xl space-y-7 p-4 sm:p-6 lg:p-8">
             {/* Page heading */}
@@ -776,18 +690,14 @@ export default function StaffCourses() {
                 </div>
               </div>
 
-              {error && (
-                <div
-                  role="alert"
-                  className="mb-5 flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <p>{error}</p>
-
-                  <button
-                    type="button"
-                    onClick={() => setRetryKey((value) => value + 1)}
-                    className="self-start rounded-lg border border-red-200 bg-white px-3 py-2 font-semibold hover:bg-red-100 sm:self-auto"
-                  >
+              {isError && (
+                <div role="alert" className="mb-5 flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 sm:flex-row sm:items-center sm:justify-between">
+                  <p>
+                    {error instanceof Error
+                      ? error.message
+                      : "Unable to load your courses. Please try again."}
+                  </p>
+                  <button type="button" onClick={() => refetch()} className="self-start rounded-lg border border-red-200 bg-white px-3 py-2 font-semibold hover:bg-red-100 sm:self-auto">
                     Try again
                   </button>
                 </div>
@@ -872,6 +782,5 @@ export default function StaffCourses() {
           </div>
         </main>
       </div>
-    </div>
   );
 }

@@ -1,10 +1,6 @@
 const BASE_URL =
-<<<<<<< HEAD
   import.meta.env.VITE_API_BASE_URL ||
   "https://edunova-backend-stn1.onrender.com/api/v1";
-=======
-import.meta.env.VITE_API_BASE_URL ||"https://edunova-backend-stn1.onrender.com/api/v1";
->>>>>>> origin/main
 
 const TOKEN_KEY = "edunova_portal_token";
 const ROLE_KEY = "edunova_portal_role";
@@ -755,4 +751,109 @@ export const exportAttendanceStudentReport = async (
   link.remove();
 
   URL.revokeObjectURL(downloadUrl);
+};
+export const recordSessionActivity = () =>
+  apiFetch("/auth/session/activity", {
+    method: "POST",
+  }).catch((error: Error) => {
+    const message = error.message.toLowerCase();
+
+    const sessionExpired =
+      message.includes("session expired") ||
+      message.includes("session is no longer active") ||
+      message.includes("invalid session") ||
+      message.includes("missing authorization header");
+
+    if (sessionExpired) {
+      handleSessionExpired();
+    }
+
+    throw error;
+  });
+export const getStaffTimetable = (semesterId: string) => {
+  return apiFetch(
+    `/staffs/timetable?semester_id=${encodeURIComponent(semesterId)}`,
+    {
+      method: "GET",
+    }
+  );
+};
+
+export const getStaffResultFilters = () => {
+  return apiFetch("/staffs/results/filters", {
+    method: "GET",
+  });
+};
+export const getStaffResultCourses = (
+  academicSessionId: string,
+  semesterId: string
+) => {
+  const params = new URLSearchParams({
+    academic_session_id: academicSessionId,
+    semester_id: semesterId,
+  });
+
+  return apiFetch(`/staffs/results/courses?${params.toString()}`, {
+    method: "GET",
+  });
+};
+export const getStaffCourseResults = (courseOfferingId: string) => {
+  return apiFetch(
+    `/students/results/courses/${encodeURIComponent(courseOfferingId)}`,
+    {
+      method: "GET",
+    }
+  );
+};
+export const updateStaffCourseResults = (
+  courseOfferingId: string,
+  payload: unknown
+) => {
+  return apiFetch(
+    `/staffs/results/courses/${encodeURIComponent(courseOfferingId)}`,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }
+  );
+};
+export const submitStaffCourseResults = (courseOfferingId: string) => {
+  return apiFetch(
+    `/staffs/results/courses/${encodeURIComponent(courseOfferingId)}/submit`,
+    {
+      method: "POST",
+    }
+  );
+};
+export const reviewStaffCourseResults = (
+  courseOfferingId: string,
+  decision: "APPROVED" | "RETURNED",
+  reviewComment: string
+) => {
+  return apiFetch(
+    `/staffs/results/courses/${encodeURIComponent(courseOfferingId)}/review`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        decision,
+        review_comment: reviewComment,
+      }),
+    }
+  );
+};
+export const publishStaffCourseResults = (courseOfferingId: string) => {
+  return apiFetch(
+    `/staffs/results/courses/${encodeURIComponent(courseOfferingId)}/publish`,
+    {
+      method: "POST",
+    }
+  );
+};
+export const exportStaffCourseResults = (courseOfferingId: string) => {
+  return apiFetch(
+    `/staffs/results/courses/${encodeURIComponent(courseOfferingId)}/export`,
+    {
+      method: "GET",
+    }
+  );
 };

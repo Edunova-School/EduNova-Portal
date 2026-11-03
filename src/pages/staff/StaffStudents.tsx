@@ -19,9 +19,6 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
-import StaffHeader from "../../components/staffs/StaffHeader";
-import StaffSidebar from "../../components/staffs/StaffSidebar";
-
 type Student = {
   id: number;
   firstName: string;
@@ -309,35 +306,10 @@ export default function StaffStudents() {
   };
 
   return (
-    <div className=" overflow-hidden bg-slate-50 text-slate-900">
-                  <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 overflow-hidden lg:block">
-                    <StaffSidebar />
-                  </aside>
-        
-              <div className="ml-0 flex h-full min-w-0 flex-col lg:ml-64">
-                <StaffHeader
-                  
-                />
-
+    <div>
         <main className="px-4 py-6 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-7xl space-y-6">
-            {/* Page heading */}
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <div className="mb-2 flex items-center gap-2 text-sm text-slate-500">
-                  <span>Dashboard</span>
-                  <span>/</span>
-                  <span className="text-blue-700">Students</span>
-                </div>
-
-                <h1 className="text-2xl font-bold text-slate-900">
-                  Students
-                </h1>
-
-                <p className="mt-1 text-sm text-slate-500">
-                  View and manage students enrolled in your assigned courses.
-                </p>
-              </div>
 
               <button
                 onClick={exportStudents}
@@ -347,8 +319,6 @@ export default function StaffStudents() {
                 Export Students
               </button>
             </div>
-
-            {/* Statistics */}
             <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="flex items-center justify-between">
@@ -865,7 +835,7 @@ export default function StaffStudents() {
             </footer>
           </div>
         </main>
-      </div>
+      
     </div>
   );
 }

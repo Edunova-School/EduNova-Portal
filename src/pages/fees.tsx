@@ -1,5 +1,3 @@
-import Sidebar from "../components/sidebar"
-import Header from "../components/header"
 import { useState } from "react"
 import { Wallet, CheckCircle2, Clock, XCircle, CreditCard, Building2, Smartphone, X, Download, Printer, Receipt, AlertCircle, Sparkles, ArrowRight,} from "lucide-react"
 const totalFees = 450000
@@ -203,15 +201,7 @@ function PaymentModal({ amount, onClose }: { amount: number; onClose: () => void
     const fullyPaid = outstanding <= 0
 
     return (
-        <div className="flex">
-          <aside className="hidden lg:block w-72">
-            <div className="sticky top-0 h-screen">
-              <Sidebar />
-            </div>
-          </aside>
-          <div className="flex-1">
-            <Header />
-            <div className="bg-[#F6F6F2] min-h-screen">
+            <div className="px-4 md:px-8 py-8 max-w-5xl mx-auto flex flex-col gap-6">
             <div className="relative bg-gradient-to-br from-[#0B1524] via-[#14263F] to-[#1E3A8A] overflow-hidden">
               <div className="absolute -top-20 -right-20 w-64 h-64 bg-[#B8901F]/20 rounded-full blur-3xl" />
               <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-white/5 rounded-full blur-3xl" />
@@ -417,7 +407,5 @@ function PaymentModal({ amount, onClose }: { amount: number; onClose: () => void
             {showPayment && <PaymentModal amount={outstanding} onClose={() => setShowPayment(false)} />}
             {receiptFor && <ReceiptModal payment={receiptFor} onClose={() => setReceiptFor(null)} />}
           </div>
-          </div>
-        </div>
     )
   }

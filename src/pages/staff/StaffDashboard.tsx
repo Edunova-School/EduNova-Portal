@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   BookOpen,
   CalendarDays,
@@ -8,9 +8,6 @@ import {
   Megaphone,
   CalendarCheck,
 } from "lucide-react";
-
-import StaffHeader from "../../components/staffs/StaffHeader";
-import StaffSidebar from "../../components/staffs/StaffSidebar";
 import { getStaffDashboard } from "../../lib/api";
 
 interface StaffProfile {
@@ -115,61 +112,28 @@ function getScheduleTime(item: ScheduleItem) {
 }
 
 export default function StaffDashboard() {
-  const [dashboard, setDashboard] =
-    useState<StaffDashboardData | null>(null);
-
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-useEffect(() => {
-  let cancelled = false;
-
-  async function loadDashboard() {
-    try {
-      setLoading(true);
-      setError("");
-
-      const response = await getStaffDashboard();
-      const result = response?.data ?? response;
-if (!cancelled) {
-  setDashboard(result as StaffDashboardData);
-}
-    } catch (err) {
-      if (!cancelled) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Unable to load your staff dashboard."
-        );
-      }
-    } finally {
-      if (!cancelled) {
-        setLoading(false);
-      }
-    }
-  }
-
-  loadDashboard();
-
-  return () => {
-    cancelled = true;
-  };
-}, []);
-
-  const staff = dashboard?.staff;
+ const {
+  data: dashboard,
+  isLoading: loading,
+  isError,
+  error,
+  refetch,
+} = useQuery<StaffDashboardData>({
+  queryKey: ["staff-dashboard"],
+  queryFn: async () => {
+    const response = await getStaffDashboard();
+    return (response?.data ?? response) as StaffDashboardData;
+  },
+  staleTime: 5 * 60 * 1000,
+  gcTime: 30 * 60 * 1000,
+  refetchOnWindowFocus: false,
+});
   const summary = dashboard?.summary;
   const session = dashboard?.academic_session;
   const schedule = dashboard?.today?.schedule ?? [];
   const announcements = dashboard?.announcements ?? [];
 
-  const staffName =
-    staff?.full_name ||
-    `${staff?.first_name ?? ""} ${staff?.last_name ?? ""}`.trim() ||
-    "Staff Member";
 
-  // const today = dashboard?.today?.date
-  //   ? formatDate(dashboard.today.date)
-  //   : formatDate(new Date().toISOString());
 
   const stats = [
     {
@@ -190,19 +154,8 @@ if (!cancelled) {
   ];
 
   return (
-    <div className=" overflow-hidden bg-slate-50 text-slate-900">
-          <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 overflow-hidden lg:block">
-            <StaffSidebar />
-          </aside>
-
-      <div className="ml-0 flex h-full min-w-0 flex-col lg:ml-64">
-        <StaffHeader
-          staffName={staffName}
-          staffRole={staff?.job_title || "Staff"}
-        />
-
+    <div>
         <main className="min-h-screen bg-slate-50 p-6 sm:p-8 lg:p-10">
-          {/* Loading state */}
           {loading && (
             <div className="rounded-xl border border-slate-200 bg-white p-8 text-center">
               <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-blue-700" />
@@ -211,71 +164,30 @@ if (!cancelled) {
               </p>
             </div>
           )}
-
-          {/* Error state */}
-          {!loading && error && (
+          {isError && (
             <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-5">
               <h2 className="font-semibold text-red-800">
                 Unable to load dashboard
               </h2>
 
-              <p className="mt-2 text-sm text-red-700">{error}</p>
+              <p className="mt-2 text-sm text-red-700">
+  {error instanceof Error
+    ? error.message
+    : "Unable to load your staff dashboard."}
+</p>
 
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="mt-4 rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800"
-              >
-                Try again
-              </button>
+<button
+  type="button"
+  onClick={() => refetch()}
+  className="mt-4 rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800"
+>
+  Try again
+</button>
             </div>
           )}
-
-          {/* Dashboard content */}
           {!loading && !error && dashboard && (
             dashboard?.staff ? (
             <>
-              {/* Staff profile summary */}
-              {/* <section className="mb-6 rounded-2xl bg-slate-900 p-6 text-white shadow-sm">
-                <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <div className="mb-2 flex items-center gap-2 text-sm text-slate-300">
-                      <GraduationCap size={18} />
-                      Staff profile
-                    </div>
-
-                    <h2 className="text-xl font-semibold">
-                      {staffName}
-                    </h2>
-
-                    <p className="mt-1 text-sm text-slate-300">
-                      {staff?.job_title || "Staff"}
-                      {staff?.staff_number
-                        ? ` · ${staff.staff_number}`
-                        : ""}
-                    </p>
-                  </div>
-
-                  <div className="space-y-2 text-sm text-slate-300">
-                    <p>
-                      <span className="text-slate-400">Department: </span>
-                      {staff?.department || "Not assigned"}
-                    </p>
-
-                    <p>
-                      <span className="text-slate-400">Faculty: </span>
-                      {staff?.faculty || "Not assigned"}
-                    </p>
-
-                    <p>
-                      <span className="text-slate-400">Email: </span>
-                      {staff?.email || "Not available"}
-                    </p>
-                  </div>
-                </div>
-              </section> */}
-                        
-              {/* Academic session */}
               <section className="mb-6 flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50 p-4">
                 <div className="rounded-lg bg-white p-3 text-blue-700">
                   <CalendarDays size={22} />
@@ -465,6 +377,6 @@ if (!cancelled) {
           )}
         </main>
       </div>
-    </div>
+    // </div>
   );
 }
