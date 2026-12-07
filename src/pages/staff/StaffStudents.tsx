@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Search,
   Users,
@@ -19,6 +19,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
+import { getStaffStudents } from "../../lib/api";
 type Student = {
   id: number;
   firstName: string;
@@ -36,187 +37,77 @@ type Student = {
   courses: string[];
 };
 
-const studentsData: Student[] = [
-  {
-    id: 1,
-    firstName: "Daniel",
-    lastName: "Adebayo",
-    matricNumber: "LAU/SE/21/001",
-    email: "daniel.adebayo@student.lautech.edu.ng",
-    phone: "08031234567",
-    department: "Software Engineering",
-    programme: "B.Tech Software Engineering",
-    faculty: "Computing and Informatics",
-    level: "300 Level",
-    gender: "Male",
-    status: "Active",
-    dateAdmitted: "2021/2022",
-    courses: ["SEN 301", "SEN 303", "SEN 305"],
-  },
-  {
-    id: 2,
-    firstName: "Esther",
-    lastName: "Akinola",
-    matricNumber: "LAU/SE/21/002",
-    email: "esther.akinola@student.lautech.edu.ng",
-    phone: "08039876543",
-    department: "Software Engineering",
-    programme: "B.Tech Software Engineering",
-    faculty: "Computing and Informatics",
-    level: "300 Level",
-    gender: "Female",
-    status: "Active",
-    dateAdmitted: "2021/2022",
-    courses: ["SEN 301", "SEN 303", "SEN 305"],
-  },
-  {
-    id: 3,
-    firstName: "Michael",
-    lastName: "Adesina",
-    matricNumber: "LAU/SE/21/003",
-    email: "michael.adesina@student.lautech.edu.ng",
-    phone: "08123456789",
-    department: "Software Engineering",
-    programme: "B.Tech Software Engineering",
-    faculty: "Computing and Informatics",
-    level: "300 Level",
-    gender: "Male",
-    status: "Active",
-    dateAdmitted: "2021/2022",
-    courses: ["SEN 301", "SEN 303", "SEN 305"],
-  },
-  {
-    id: 4,
-    firstName: "Deborah",
-    lastName: "Afolabi",
-    matricNumber: "LAU/SE/21/004",
-    email: "deborah.afolabi@student.lautech.edu.ng",
-    phone: "08056781234",
-    department: "Software Engineering",
-    programme: "B.Tech Software Engineering",
-    faculty: "Computing and Informatics",
-    level: "300 Level",
-    gender: "Female",
-    status: "Active",
-    dateAdmitted: "2021/2022",
-    courses: ["SEN 301", "SEN 303", "SEN 305"],
-  },
-  {
-    id: 5,
-    firstName: "Samuel",
-    lastName: "Akinyemi",
-    matricNumber: "LAU/SE/21/005",
-    email: "samuel.akinyemi@student.lautech.edu.ng",
-    phone: "08076543210",
-    department: "Software Engineering",
-    programme: "B.Tech Software Engineering",
-    faculty: "Computing and Informatics",
-    level: "300 Level",
-    gender: "Male",
-    status: "Active",
-    dateAdmitted: "2021/2022",
-    courses: ["SEN 301", "SEN 303"],
-  },
-  {
-    id: 6,
-    firstName: "Favour",
-    lastName: "Ojo",
-    matricNumber: "LAU/SE/21/006",
-    email: "favour.ojo@student.lautech.edu.ng",
-    phone: "08109876543",
-    department: "Software Engineering",
-    programme: "B.Tech Software Engineering",
-    faculty: "Computing and Informatics",
-    level: "300 Level",
-    gender: "Female",
-    status: "Active",
-    dateAdmitted: "2021/2022",
-    courses: ["SEN 301", "SEN 303"],
-  },
-  {
-    id: 7,
-    firstName: "Grace",
-    lastName: "Oladipo",
-    matricNumber: "LAU/SE/22/007",
-    email: "grace.oladipo@student.lautech.edu.ng",
-    phone: "08045678912",
-    department: "Software Engineering",
-    programme: "B.Tech Software Engineering",
-    faculty: "Computing and Informatics",
-    level: "200 Level",
-    gender: "Female",
-    status: "Active",
-    dateAdmitted: "2022/2023",
-    courses: ["SEN 301"],
-  },
-  {
-    id: 8,
-    firstName: "David",
-    lastName: "Balogun",
-    matricNumber: "LAU/SE/22/008",
-    email: "david.balogun@student.lautech.edu.ng",
-    phone: "08067891234",
-    department: "Software Engineering",
-    programme: "B.Tech Software Engineering",
-    faculty: "Computing and Informatics",
-    level: "200 Level",
-    gender: "Male",
-    status: "Active",
-    dateAdmitted: "2022/2023",
-    courses: ["SEN 301"],
-  },
-  {
-    id: 9,
-    firstName: "Peace",
-    lastName: "Ogunleye",
-    matricNumber: "LAU/SE/21/009",
-    email: "peace.ogunleye@student.lautech.edu.ng",
-    phone: "08134567890",
-    department: "Software Engineering",
-    programme: "B.Tech Software Engineering",
-    faculty: "Computing and Informatics",
-    level: "300 Level",
-    gender: "Female",
-    status: "Inactive",
-    dateAdmitted: "2021/2022",
-    courses: ["SEN 301", "SEN 303"],
-  },
-  {
-    id: 10,
-    firstName: "John",
-    lastName: "Adekunle",
-    matricNumber: "LAU/SE/21/010",
-    email: "john.adekunle@student.lautech.edu.ng",
-    phone: "08098765432",
-    department: "Software Engineering",
-    programme: "B.Tech Software Engineering",
-    faculty: "Computing and Informatics",
-    level: "300 Level",
-    gender: "Male",
-    status: "Active",
-    dateAdmitted: "2021/2022",
-    courses: ["SEN 301", "SEN 303"],
-  },
-];
-
-const courses = [
-  { code: "ALL", title: "All Assigned Courses" },
-  { code: "SEN 301", title: "Software Engineering Principles" },
-  { code: "SEN 303", title: "Database Management Systems" },
-  { code: "SEN 305", title: "Computer Networks" },
-];
-
 const getInitials = (student: Student) =>
   `${student.firstName[0]}${student.lastName[0]}`.toUpperCase();
 
 export default function StaffStudents() {
-  const [students] = useState<Student[]>(studentsData);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [courses, setCourses] = useState<any[]>([]);
+const [levels, setLevels] = useState<string[]>([]);
+const [statuses, setStatuses] = useState<string[]>([]);
+  const [statistics, setStatistics] = useState({
+  total_students: 0,
+  active_students: 0,
+  assigned_courses: 0,
+  levels: 0,
+});
+
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCourse, setSelectedCourse] = useState("ALL");
   const [selectedLevel, setSelectedLevel] = useState("All Levels");
   const [selectedStatus, setSelectedStatus] = useState("All Status");
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
 
+  useEffect(() => {
+  const fetchStudents = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const response = await getStaffStudents();
+
+      console.log("STAFF STUDENTS API RESPONSE:", response);
+
+      if (!response?.success) {
+        throw new Error(
+          response?.message || "Unable to retrieve students."
+        );
+      }
+
+      const data = response.data;
+
+      setStudents(data?.directory?.items ?? []);
+
+      setStatistics(
+        data?.statistics ?? {
+          total_students: 0,
+          active_students: 0,
+          assigned_courses: 0,
+          levels: 0,
+        }
+      );
+
+      setCourses(data?.filters?.assigned_courses ?? []);
+      setLevels(data?.filters?.levels ?? []);
+      setStatuses(data?.filters?.statuses ?? []);
+
+    } catch (err) {
+      console.error("FAILED TO FETCH STAFF STUDENTS:", err);
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to retrieve students."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  fetchStudents();
+}, []);
   const filteredStudents = useMemo(() => {
     const query = searchTerm.toLowerCase().trim();
 
@@ -254,7 +145,6 @@ export default function StaffStudents() {
     (student) => student.status === "Active"
   ).length;
 
-  const levels = [...new Set(students.map((student) => student.level))];
 
   const exportStudents = () => {
     const headers = [
@@ -309,6 +199,24 @@ export default function StaffStudents() {
     <div>
         <main className="px-4 py-6 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-7xl space-y-6">
+                      {loading && (
+            <div className="rounded-xl border border-slate-200 bg-white p-10 text-center">
+              <p className="text-sm text-slate-500">
+                Loading students...
+              </p>
+            </div>
+          )}
+
+          {!loading && error && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-5">
+              <p className="font-semibold text-red-700">
+                Unable to load students
+              </p>
+              <p className="mt-1 text-sm text-red-600">
+                {error}
+              </p>
+            </div>
+          )}
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
 
               <button
@@ -325,7 +233,7 @@ export default function StaffStudents() {
                   <div>
                     <p className="text-sm text-slate-500">Total Students</p>
                     <h3 className="mt-2 text-2xl font-bold text-slate-900">
-                      {students.length}
+                      {statistics.total_students}
                     </h3>
                   </div>
                   <div className="rounded-lg bg-blue-50 p-3 text-blue-800">
@@ -342,7 +250,7 @@ export default function StaffStudents() {
                   <div>
                     <p className="text-sm text-slate-500">Active Students</p>
                     <h3 className="mt-2 text-2xl font-bold text-slate-900">
-                      {activeStudents}
+                      {statistics.active_students}
                     </h3>
                   </div>
                   <div className="rounded-lg bg-green-50 p-3 text-green-700">
@@ -359,7 +267,7 @@ export default function StaffStudents() {
                   <div>
                     <p className="text-sm text-slate-500">Assigned Courses</p>
                     <h3 className="mt-2 text-2xl font-bold text-slate-900">
-                      {courses.length - 1}
+                      {statistics.assigned_courses}
                     </h3>
                   </div>
                   <div className="rounded-lg bg-purple-50 p-3 text-purple-700">
@@ -376,7 +284,7 @@ export default function StaffStudents() {
                   <div>
                     <p className="text-sm text-slate-500">Levels</p>
                     <h3 className="mt-2 text-2xl font-bold text-slate-900">
-                      {levels.length}
+                      {statistics.levels}
                     </h3>
                   </div>
                   <div className="rounded-lg bg-amber-50 p-3 text-amber-700">
@@ -429,9 +337,13 @@ export default function StaffStudents() {
                       }
                       className="w-full appearance-none rounded-lg border border-slate-200 bg-white px-3 py-3 pr-9 text-sm text-slate-700 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100"
                     >
+                      <option value="ALL">All Assigned Courses</option>
                       {courses.map((course) => (
-                        <option key={course.code} value={course.code}>
-                          {course.title}
+                        <option
+                          key={course.id}
+                          value={course.id}
+                        >
+                          {course.code} - {course.title}
                         </option>
                       ))}
                     </select>
@@ -452,9 +364,12 @@ export default function StaffStudents() {
                       onChange={(event) => setSelectedLevel(event.target.value)}
                       className="w-full appearance-none rounded-lg border border-slate-200 bg-white px-3 py-3 pr-9 text-sm text-slate-700 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100"
                     >
-                      <option>All Levels</option>
+                      <option value="All Levels">All Levels</option>
+
                       {levels.map((level) => (
-                        <option key={level}>{level}</option>
+                        <option key={level} value={level}>
+                          {level}
+                        </option>
                       ))}
                     </select>
                     <ChevronDown
@@ -475,8 +390,11 @@ export default function StaffStudents() {
                       className="w-full appearance-none rounded-lg border border-slate-200 bg-white px-3 py-3 pr-9 text-sm text-slate-700 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100"
                     >
                       <option>All Status</option>
-                      <option>Active</option>
-                      <option>Inactive</option>
+                      {statuses.map((status) => (
+                      <option key={status} value={status}>
+                        {status}
+                      </option>
+                    ))}
                     </select>
                     <ChevronDown
                       size={16}

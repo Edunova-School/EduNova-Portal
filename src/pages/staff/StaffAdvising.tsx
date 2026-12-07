@@ -1,11 +1,10 @@
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Search,
   Users,
   GraduationCap,
   AlertTriangle,
-  CalendarDays,
   ChevronDown,
   Filter,
   Eye,
@@ -13,517 +12,589 @@ import {
   BookOpen,
   TrendingUp,
   TrendingDown,
-  Clock,
   CheckCircle2,
-  MessageSquare,
   Plus,
   FileText,
   Mail,
-  Phone,
+  Loader2,
+  RefreshCw,
   ArrowUpRight,
 } from "lucide-react";
-type AcademicStatus = "Good Standing" | "Needs Attention" | "At Risk";
 
-type AdvisingNote = {
-  id: number;
-  date: string;
-  topic: string;
-  note: string;
-  recommendation: string;
-  followUp: string;
-};
+import {
+  getStaffDashboard,
+  assignAcademicAdviser,
+  getAdvisingAssignmentAdvisees,
+  getAdvisingAssignmentDashboard,
+  getAdviseeDetails,
+} from "../../lib/api";
 
-type Appointment = {
-  id: number;
-  date: string;
-  time: string;
-  purpose: string;
-  status: "Scheduled" | "Completed" | "Cancelled";
-};
+// --------------------------------------------------
+// TYPES
+// --------------------------------------------------
 
-type Advisee = {
-  id: number;
-  firstName: string;
-  lastName: string;
-  matricNumber: string;
+type AcademicStatus =
+  | "Good Standing"
+  | "Needs Attention"
+  | "At Risk"
+  | "Not Assessed";
+
+interface StaffInfo {
+  id: string;
+  full_name: string;
+  staff_number: string;
   email: string;
-  phone: string;
-  department: string;
-  programme: string;
-  faculty: string;
-  level: string;
-  cgpa: number;
-  previousCgpa: number;
-  registeredUnits: number;
-  earnedUnits: number;
-  failedCourses: number;
-  status: AcademicStatus;
-  notes: AdvisingNote[];
-  appointments: Appointment[];
-};
+}
 
-const initialAdvisees: Advisee[] = [
-  {
-    id: 1,
-    firstName: "Daniel",
-    lastName: "Adebayo",
-    matricNumber: "LAU/SE/21/001",
-    email: "daniel.adebayo@student.lautech.edu.ng",
-    phone: "08031234567",
-    department: "Software Engineering",
-    programme: "B.Tech Software Engineering",
-    faculty: "Computing and Informatics",
-    level: "300 Level",
-    cgpa: 4.32,
-    previousCgpa: 4.18,
-    registeredUnits: 21,
-    earnedUnits: 21,
-    failedCourses: 0,
-    status: "Good Standing",
-    notes: [
-      {
-        id: 1,
-        date: "2026-09-12",
-        topic: "Academic Progress Review",
-        note: "Student demonstrated consistent academic improvement.",
-        recommendation: "Maintain current study routine and participate in departmental activities.",
-        followUp: "Review progress at the end of the semester.",
-      },
-    ],
-    appointments: [
-      {
-        id: 1,
-        date: "2026-11-05",
-        time: "10:00 AM",
-        purpose: "Semester Progress Review",
-        status: "Scheduled",
-      },
-    ],
-  },
-  {
-    id: 2,
-    firstName: "Esther",
-    lastName: "Akinola",
-    matricNumber: "LAU/SE/21/002",
-    email: "esther.akinola@student.lautech.edu.ng",
-    phone: "08039876543",
-    department: "Software Engineering",
-    programme: "B.Tech Software Engineering",
-    faculty: "Computing and Informatics",
-    level: "300 Level",
-    cgpa: 4.75,
-    previousCgpa: 4.60,
-    registeredUnits: 20,
-    earnedUnits: 20,
-    failedCourses: 0,
-    status: "Good Standing",
-    notes: [],
-    appointments: [],
-  },
-  {
-    id: 3,
-    firstName: "Michael",
-    lastName: "Adesina",
-    matricNumber: "LAU/SE/21/003",
-    email: "michael.adesina@student.lautech.edu.ng",
-    phone: "08123456789",
-    department: "Software Engineering",
-    programme: "B.Tech Software Engineering",
-    faculty: "Computing and Informatics",
-    level: "300 Level",
-    cgpa: 2.41,
-    previousCgpa: 2.78,
-    registeredUnits: 19,
-    earnedUnits: 16,
-    failedCourses: 2,
-    status: "At Risk",
-    notes: [
-      {
-        id: 2,
-        date: "2026-09-15",
-        topic: "Academic Performance Concern",
-        note: "Student reported difficulty balancing academic activities and personal commitments.",
-        recommendation: "Develop a structured study timetable and seek support in challenging courses.",
-        followUp: "Check academic progress in four weeks.",
-      },
-    ],
-    appointments: [
-      {
-        id: 2,
-        date: "2026-11-02",
-        time: "12:00 PM",
-        purpose: "Academic Intervention",
-        status: "Scheduled",
-      },
-    ],
-  },
-  {
-    id: 4,
-    firstName: "Deborah",
-    lastName: "Afolabi",
-    matricNumber: "LAU/SE/21/004",
-    email: "deborah.afolabi@student.lautech.edu.ng",
-    phone: "08056781234",
-    department: "Software Engineering",
-    programme: "B.Tech Software Engineering",
-    faculty: "Computing and Informatics",
-    level: "300 Level",
-    cgpa: 3.62,
-    previousCgpa: 3.58,
-    registeredUnits: 21,
-    earnedUnits: 21,
-    failedCourses: 0,
-    status: "Good Standing",
-    notes: [],
-    appointments: [
-      {
-        id: 3,
-        date: "2026-10-20",
-        time: "11:00 AM",
-        purpose: "Course Selection Guidance",
-        status: "Scheduled",
-      },
-    ],
-  },
-  {
-    id: 5,
-    firstName: "Samuel",
-    lastName: "Akinyemi",
-    matricNumber: "LAU/SE/21/005",
-    email: "samuel.akinyemi@student.lautech.edu.ng",
-    phone: "08076543210",
-    department: "Software Engineering",
-    programme: "B.Tech Software Engineering",
-    faculty: "Computing and Informatics",
-    level: "300 Level",
-    cgpa: 1.89,
-    previousCgpa: 2.15,
-    registeredUnits: 18,
-    earnedUnits: 14,
-    failedCourses: 3,
-    status: "At Risk",
-    notes: [
-      {
-        id: 3,
-        date: "2026-09-10",
-        topic: "Academic Warning",
-        note: "Student's CGPA has declined over consecutive semesters.",
-        recommendation: "Prioritise failed courses and attend available academic support sessions.",
-        followUp: "Arrange a follow-up meeting before registration.",
-      },
-    ],
-    appointments: [],
-  },
-  {
-    id: 6,
-    firstName: "Favour",
-    lastName: "Ojo",
-    matricNumber: "LAU/SE/21/006",
-    email: "favour.ojo@student.lautech.edu.ng",
-    phone: "08109876543",
-    department: "Software Engineering",
-    programme: "B.Tech Software Engineering",
-    faculty: "Computing and Informatics",
-    level: "300 Level",
-    cgpa: 3.05,
-    previousCgpa: 3.12,
-    registeredUnits: 20,
-    earnedUnits: 18,
-    failedCourses: 1,
-    status: "Needs Attention",
-    notes: [],
-    appointments: [],
-  },
-  {
-    id: 7,
-    firstName: "Grace",
-    lastName: "Oladipo",
-    matricNumber: "LAU/SE/22/007",
-    email: "grace.oladipo@student.lautech.edu.ng",
-    phone: "08045678912",
-    department: "Software Engineering",
-    programme: "B.Tech Software Engineering",
-    faculty: "Computing and Informatics",
-    level: "200 Level",
-    cgpa: 3.88,
-    previousCgpa: 3.71,
-    registeredUnits: 19,
-    earnedUnits: 19,
-    failedCourses: 0,
-    status: "Good Standing",
-    notes: [],
-    appointments: [],
-  },
-  {
-    id: 8,
-    firstName: "David",
-    lastName: "Balogun",
-    matricNumber: "LAU/SE/22/008",
-    email: "david.balogun@student.lautech.edu.ng",
-    phone: "08067891234",
-    department: "Software Engineering",
-    programme: "B.Tech Software Engineering",
-    faculty: "Computing and Informatics",
-    level: "200 Level",
-    cgpa: 2.95,
-    previousCgpa: 3.10,
-    registeredUnits: 20,
-    earnedUnits: 19,
-    failedCourses: 0,
-    status: "Needs Attention",
-    notes: [],
-    appointments: [],
-  },
-];
+interface AcademicSession {
+  id: string;
+  name: string;
+}
+
+interface Advisee {
+  studentId: string;
+  matricNumber: string;
+  fullName: string;
+  academicLevel: number | string;
+  status: string;
+  cgpa: number | null;
+  academicStanding: string;
+}
+
+interface Pagination {
+  page: number;
+  pages: number;
+  per_page: number;
+  total: number;
+}
+
+interface DashboardStats {
+  totalAdvisees: number;
+  goodStanding: number;
+  needsAttention: number;
+  atRisk: number;
+  notAssessed: number;
+}
+
+interface StudentProfile {
+  student: {
+    student_id: string;
+    matric_number: string;
+    full_name: string;
+    academic_level: number;
+    status: string;
+  };
+  academic_performance: {
+    cgpa?: number | null;
+    academic_standing?: string;
+    summary?: Record<string, unknown>;
+    advising_metrics?: Record<string, unknown>;
+    academic_history?: Record<string, unknown>[];
+  };
+  advising_assignment: {
+    assignment_id: string;
+    academic_session_id: string;
+    academic_level: number;
+  };
+}
+
+// --------------------------------------------------
+// HELPERS
+// --------------------------------------------------
+
+const getData = (response: any) => response?.data ?? response ?? {};
+
+const getStatusLabel = (status?: string): AcademicStatus => {
+  const normalized = String(status ?? "")
+    .toUpperCase()
+    .replace(/[\s-]+/g, "_");
+
+  switch (normalized) {
+    case "GOOD_STANDING":
+      return "Good Standing";
+
+    case "NEEDS_ATTENTION":
+      return "Needs Attention";
+
+    case "AT_RISK":
+      return "At Risk";
+
+    case "NOT_ASSESSED":
+    case "":
+      return "Not Assessed";
+
+    default:
+      return "Not Assessed";
+  }
+};
 
 const statusStyles: Record<AcademicStatus, string> = {
   "Good Standing": "bg-green-50 text-green-700",
   "Needs Attention": "bg-amber-50 text-amber-700",
   "At Risk": "bg-red-50 text-red-700",
+  "Not Assessed": "bg-slate-100 text-slate-600",
 };
 
-const getInitials = (student: Advisee) =>
-  `${student.firstName[0]}${student.lastName[0]}`.toUpperCase();
+const getInitials = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
 
-function formatDate(date: string) {
-  return new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
+const formatStanding = (status?: string) =>
+  getStatusLabel(status);
+
+const findAssignmentId = (value: any): string | null => {
+  if (!value || typeof value !== "object") return null;
+
+  const possibleKeys = [
+    "assignment_id",
+    "id",
+  ];
+
+  for (const key of possibleKeys) {
+    if (
+      typeof value[key] === "string" &&
+      key === "assignment_id"
+    ) {
+      return value[key];
+    }
+  }
+
+  if (value.assignment && typeof value.assignment === "object") {
+    const nested = findAssignmentId(value.assignment);
+    if (nested) return nested;
+  }
+
+  if (value.data && typeof value.data === "object") {
+    const nested = findAssignmentId(value.data);
+    if (nested) return nested;
+  }
+
+  return null;
+};
+
+const mapAdvisee = (item: any): Advisee => {
+  const student = item?.student ?? item ?? {};
+  const performance = item?.academic_performance ?? item?.performance ?? {};
+
+  return {
+    studentId: String(
+      student.student_id ??
+      student.id ??
+      item.student_id ??
+      ""
+    ),
+    matricNumber: String(
+      student.matric_number ??
+      item.matric_number ??
+      "Not available"
+    ),
+    fullName: String(
+      student.full_name ??
+      item.full_name ??
+      [student.first_name, student.last_name]
+        .filter(Boolean)
+        .join(" ") ??
+      "Unnamed student"
+    ),
+    academicLevel:
+      student.academic_level ??
+      item.academic_level ??
+      "Not available",
+    status: String(student.status ?? item.status ?? "UNKNOWN"),
+    cgpa:
+      typeof performance.cgpa === "number"
+        ? performance.cgpa
+        : typeof item.cgpa === "number"
+          ? item.cgpa
+          : null,
+    academicStanding: String(
+      performance.academic_standing ??
+      item.academic_standing ??
+      item.academic_status ??
+      ""
+    ),
+  };
+};
+
+const extractAdvisees = (response: any): Advisee[] => {
+  const data = getData(response);
+
+  const possibleLists = [
+    data?.advisees?.items,
+    data?.directory?.items,
+    data?.items,
+    data?.advisees,
+    data?.students,
+  ];
+
+  const list = possibleLists.find(Array.isArray);
+
+  return (list ?? []).map(mapAdvisee);
+};
+
+const extractPagination = (response: any): Pagination => {
+  const data = getData(response);
+
+  const pagination =
+    data?.advisees?.pagination ??
+    data?.directory?.pagination ??
+    data?.pagination ??
+    {};
+
+  return {
+    page: Number(pagination.page ?? 1),
+    pages: Number(pagination.pages ?? 1),
+    per_page: Number(pagination.per_page ?? 10),
+    total: Number(pagination.total ?? 0),
+  };
+};
+
+// --------------------------------------------------
+// COMPONENT
+// --------------------------------------------------
 
 export default function StaffAdvising() {
-  const [advisees, setAdvisees] = useState<Advisee[]>(initialAdvisees);
+  const [staff, setStaff] = useState<StaffInfo | null>(null);
+  const [session, setSession] = useState<AcademicSession | null>(null);
+
+  const [assignmentId, setAssignmentId] = useState<string | null>(null);
+
+  const [academicLevel, setAcademicLevel] = useState("200");
+
+  const [advisees, setAdvisees] = useState<Advisee[]>([]);
+  const [dashboard, setDashboard] = useState<DashboardStats>({
+    totalAdvisees: 0,
+    goodStanding: 0,
+    needsAttention: 0,
+    atRisk: 0,
+    notAssessed: 0,
+  });
+
+  const [pagination, setPagination] = useState<Pagination>({
+    page: 1,
+    pages: 1,
+    per_page: 10,
+    total: 0,
+  });
+
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedLevel, setSelectedLevel] = useState("All Levels");
   const [selectedStatus, setSelectedStatus] = useState("All Status");
-  const [selectedAdvisee, setSelectedAdvisee] = useState<Advisee | null>(null);
-  const [activeTab, setActiveTab] = useState<"overview" | "appointments">("overview");
+  const [selectedLevel, setSelectedLevel] = useState("All Levels");
 
-  const [showNoteForm, setShowNoteForm] = useState(false);
-  const [showAppointmentForm, setShowAppointmentForm] = useState(false);
+  const [selectedAdvisee, setSelectedAdvisee] =
+    useState<StudentProfile | null>(null);
 
-  const [noteForm, setNoteForm] = useState({
-    topic: "",
-    note: "",
-    recommendation: "",
-    followUp: "",
-  });
+  const [loadingInitial, setLoadingInitial] = useState(true);
+  const [loadingAdvisees, setLoadingAdvisees] = useState(false);
+  const [loadingProfile, setLoadingProfile] = useState(false);
+  const [creatingAssignment, setCreatingAssignment] = useState(false);
 
-  const [appointmentForm, setAppointmentForm] = useState({
-    date: "",
-    time: "10:00",
-    purpose: "",
-  });
-
+  const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const levels = [...new Set(advisees.map((student) => student.level))];
+  // --------------------------------------------------
+  // LOAD STAFF AND CURRENT SESSION
+  // --------------------------------------------------
 
-  const filteredAdvisees = useMemo(() => {
-    const query = searchTerm.toLowerCase().trim();
+  useEffect(() => {
+    const loadInitialData = async () => {
+      setLoadingInitial(true);
+      setError("");
 
-    return advisees.filter((student) => {
-      const matchesSearch =
-        !query ||
-        `${student.firstName} ${student.lastName}`
-          .toLowerCase()
-          .includes(query) ||
-        student.matricNumber.toLowerCase().includes(query);
+      try {
+        const response = await getStaffDashboard();
+        const data = getData(response);
 
-      const matchesLevel =
-        selectedLevel === "All Levels" || student.level === selectedLevel;
+        if (!data?.staff?.id) {
+          throw new Error(
+            "The staff profile could not be retrieved."
+          );
+        }
 
-      const matchesStatus =
-        selectedStatus === "All Status" || student.status === selectedStatus;
+        setStaff({
+          id: data.staff.id,
+          full_name: data.staff.full_name,
+          staff_number: data.staff.staff_number,
+          email: data.staff.email,
+        });
 
-      return matchesSearch && matchesLevel && matchesStatus;
-    });
-  }, [advisees, searchTerm, selectedLevel, selectedStatus]);
-
-  const goodStanding = advisees.filter(
-    (student) => student.status === "Good Standing"
-  ).length;
-
-  const needsAttention = advisees.filter(
-    (student) => student.status === "Needs Attention"
-  ).length;
-
-  const atRisk = advisees.filter(
-    (student) => student.status === "At Risk"
-  ).length;
-
-  const allAppointments = advisees.flatMap((student) =>
-    student.appointments.map((appointment) => ({
-      ...appointment,
-      studentName: `${student.firstName} ${student.lastName}`,
-      matricNumber: student.matricNumber,
-      studentId: student.id,
-    }))
-  );
-
-  const pendingAppointments = allAppointments.filter(
-    (appointment) => appointment.status === "Scheduled"
-  );
-
-  const updateStudent = (updated: Advisee) => {
-    setAdvisees((previous) =>
-      previous.map((student) =>
-        student.id === updated.id ? updated : student
-      )
-    );
-    setSelectedAdvisee(updated);
-  };
-
-  const saveNote = () => {
-    if (
-      !selectedAdvisee ||
-      !noteForm.topic.trim() ||
-      !noteForm.note.trim()
-    ) {
-      setNotice("Please provide a topic and advising note.");
-      return;
-    }
-
-    const updated: Advisee = {
-      ...selectedAdvisee,
-      notes: [
-        {
-          id: Date.now(),
-          date: new Date().toISOString().slice(0, 10),
-          topic: noteForm.topic.trim(),
-          note: noteForm.note.trim(),
-          recommendation: noteForm.recommendation.trim() || "No recommendation added.",
-          followUp: noteForm.followUp.trim() || "No follow-up specified.",
-        },
-        ...selectedAdvisee.notes,
-      ],
+        if (data.academic_session?.id) {
+          setSession({
+            id: data.academic_session.id,
+            name: data.academic_session.name,
+          });
+        } else {
+          setSession(null);
+        }
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load staff information."
+        );
+      } finally {
+        setLoadingInitial(false);
+      }
     };
 
-    updateStudent(updated);
-    setNoteForm({
-      topic: "",
-      note: "",
-      recommendation: "",
-      followUp: "",
-    });
-    setShowNoteForm(false);
-    setNotice("Advising note added successfully.");
-  };
+    loadInitialData();
+  }, []);
 
-  const saveAppointment = () => {
-    if (
-      !selectedAdvisee ||
-      !appointmentForm.date ||
-      !appointmentForm.purpose.trim()
-    ) {
-      setNotice("Please provide an appointment date and purpose.");
-      return;
-    }
+  // --------------------------------------------------
+  // LOAD ADVISEE DASHBOARD
+  // --------------------------------------------------
 
-    const updated: Advisee = {
-      ...selectedAdvisee,
-      appointments: [
-        ...selectedAdvisee.appointments,
-        {
-          id: Date.now(),
-          date: appointmentForm.date,
-          time: new Date(
-            `2000-01-01T${appointmentForm.time}:00`
-          ).toLocaleTimeString("en-US", {
-            hour: "numeric",
-            minute: "2-digit",
-          }),
-          purpose: appointmentForm.purpose.trim(),
-          status: "Scheduled",
-        },
-      ],
-    };
+  const loadAssignmentDashboard = useCallback(
+    async (id: string) => {
+      try {
+        const response = await getAdvisingAssignmentDashboard(id);
+        const data = getData(response);
 
-    updateStudent(updated);
-    setAppointmentForm({
-      date: "",
-      time: "10:00",
-      purpose: "",
-    });
-    setShowAppointmentForm(false);
-    setNotice("Advising appointment scheduled successfully.");
-  };
+        console.log("ADVISING DASHBOARD RESPONSE:", response);
 
-  const updateAppointmentStatus = (
-    studentId: number,
-    appointmentId: number,
-    status: Appointment["status"]
+        const source =
+          data?.dashboard ??
+          data?.summary ??
+          data;
+
+        setDashboard({
+          totalAdvisees: Number(
+            source.total_advisees ??
+            source.total_students ??
+            0
+          ),
+          goodStanding: Number(
+            source.good_standing ??
+            source.good_standing_count ??
+            0
+          ),
+          needsAttention: Number(
+            source.needs_attention ??
+            source.needs_attention_count ??
+            0
+          ),
+          atRisk: Number(
+            source.at_risk ??
+            source.at_risk_count ??
+            0
+          ),
+          notAssessed: Number(
+            source.not_assessed ??
+            source.not_assessed_count ??
+            0
+          ),
+        });
+      } catch (err) {
+        console.error("ADVISING DASHBOARD ERROR:", err);
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load advising dashboard."
+        );
+      }
+    },
+    []
+  );
+
+  // --------------------------------------------------
+  // LOAD ADVISEES
+  // --------------------------------------------------
+
+  const loadAdvisees = useCallback(
+    async (
+      id: string,
+      page = 1,
+      search = searchTerm
+    ) => {
+      setLoadingAdvisees(true);
+      setError("");
+
+      try {
+        const response = await getAdvisingAssignmentAdvisees(
+          id,
+          page,
+          10,
+          search
+        );
+
+        console.log("ADVISING ADVISEES RESPONSE:", response);
+
+        const students = extractAdvisees(response);
+        const pageInfo = extractPagination(response);
+
+        setAdvisees(students);
+        setPagination(pageInfo);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to retrieve advisees."
+        );
+      } finally {
+        setLoadingAdvisees(false);
+      }
+    },
+    [searchTerm]
+  );
+
+  // --------------------------------------------------
+  // CREATE ADVISING ASSIGNMENT
+  // --------------------------------------------------
+
+  const handleCreateAssignment = async (
+    event: React.FormEvent<HTMLFormElement>
   ) => {
-    setAdvisees((previous) =>
-      previous.map((student) =>
-        student.id !== studentId
-          ? student
-          : {
-              ...student,
-              appointments: student.appointments.map((appointment) =>
-                appointment.id === appointmentId
-                  ? { ...appointment, status }
-                  : appointment
-              ),
-            }
-      )
-    );
+    event.preventDefault();
 
-    if (selectedAdvisee?.id === studentId) {
-      setSelectedAdvisee(
-        advisees
-          .find((student) => student.id === studentId)
-          ? {
-              ...advisees.find((student) => student.id === studentId)!,
-              appointments: advisees
-                .find((student) => student.id === studentId)!
-                .appointments.map((appointment) =>
-                  appointment.id === appointmentId
-                    ? { ...appointment, status }
-                    : appointment
-                ),
-            }
-          : null
-      );
+    if (!staff?.id || !session?.id) {
+      setError("Staff information or academic session is unavailable.");
+      return;
     }
 
-    setNotice(`Appointment marked as ${status.toLowerCase()}.`);
+    const level = Number(academicLevel);
+
+    if (!Number.isInteger(level) || level <= 0) {
+      setError("Please select a valid academic level.");
+      return;
+    }
+
+    setCreatingAssignment(true);
+    setError("");
+    setNotice("");
+
+    try {
+      const response = await assignAcademicAdviser({
+        staff_id: staff.id,
+        academic_level: level,
+        academic_session_id: session.id,
+      });
+
+      console.log("ACADEMIC ADVISING ASSIGNMENT RESPONSE:", response);
+
+      const newAssignmentId = findAssignmentId(response);
+
+      if (!newAssignmentId) {
+        console.warn(
+          "The assignment response did not contain a recognisable assignment ID.",
+          response
+        );
+
+        setNotice(
+          "The assignment request was successful, but the response did not expose an assignment ID. Check the console response."
+        );
+
+        return;
+      }
+
+      setAssignmentId(newAssignmentId);
+      setNotice("Academic adviser assignment created successfully.");
+
+      setSearchTerm("");
+      setSelectedLevel("All Levels");
+      setSelectedStatus("All Status");
+
+      await Promise.all([
+        loadAdvisees(newAssignmentId, 1, ""),
+        loadAssignmentDashboard(newAssignmentId),
+      ]);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to create the academic advising assignment."
+      );
+    } finally {
+      setCreatingAssignment(false);
+    }
   };
+
+  // --------------------------------------------------
+  // SEARCH
+  // --------------------------------------------------
+
+  useEffect(() => {
+    if (!assignmentId) return;
+
+    const timeout = window.setTimeout(() => {
+      loadAdvisees(assignmentId, 1, searchTerm);
+    }, 400);
+
+    return () => window.clearTimeout(timeout);
+  }, [searchTerm, assignmentId, loadAdvisees]);
+
+  // --------------------------------------------------
+  // STUDENT PROFILE
+  // --------------------------------------------------
+
+  const openStudentProfile = async (studentId: string) => {
+    if (!assignmentId) return;
+
+    setLoadingProfile(true);
+    setSelectedAdvisee(null);
+    setError("");
+
+    try {
+      const response = await getAdviseeDetails(
+        assignmentId,
+        studentId
+      );
+
+      console.log("ADVISEE PROFILE RESPONSE:", response);
+
+      const data = getData(response);
+
+      setSelectedAdvisee(data as StudentProfile);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to load student profile."
+      );
+    } finally {
+      setLoadingProfile(false);
+    }
+  };
+
+  // --------------------------------------------------
+  // EXPORT
+  // --------------------------------------------------
 
   const exportAdvisees = () => {
     const headers = [
-      "Name",
+      "Full Name",
       "Matric Number",
-      "Department",
-      "Level",
+      "Academic Level",
+      "Student Status",
       "CGPA",
-      "Registered Units",
-      "Earned Units",
-      "Failed Courses",
-      "Academic Status",
+      "Academic Standing",
     ];
 
     const rows = filteredAdvisees.map((student) => [
-      `${student.firstName} ${student.lastName}`,
+      student.fullName,
       student.matricNumber,
-      student.department,
-      student.level,
-      student.cgpa.toFixed(2),
-      student.registeredUnits,
-      student.earnedUnits,
-      student.failedCourses,
+      student.academicLevel,
       student.status,
+      student.cgpa ?? "Not available",
+      formatStanding(student.academicStanding),
     ]);
 
     const csv = [headers, ...rows]
       .map((row) =>
-        row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(",")
+        row
+          .map((value) => `"${String(value).replace(/"/g, '""')}"`)
+          .join(",")
       )
       .join("\n");
 
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob([csv], {
+      type: "text/csv;charset=utf-8;",
+    });
+
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
 
@@ -534,121 +605,323 @@ export default function StaffAdvising() {
     URL.revokeObjectURL(url);
   };
 
+  // --------------------------------------------------
+  // FILTERING
+  // --------------------------------------------------
+
+  const levels = useMemo(
+    () => [
+      ...new Set(
+        advisees.map((student) => String(student.academicLevel))
+      ),
+    ],
+    [advisees]
+  );
+
+  const filteredAdvisees = useMemo(() => {
+    return advisees.filter((student) => {
+      const matchesLevel =
+        selectedLevel === "All Levels" ||
+        String(student.academicLevel) === selectedLevel;
+
+      const matchesStatus =
+        selectedStatus === "All Status" ||
+        formatStanding(student.academicStanding) === selectedStatus;
+
+      return matchesLevel && matchesStatus;
+    });
+  }, [advisees, selectedLevel, selectedStatus]);
+
+  const hasAssignment = Boolean(assignmentId);
+
+  // --------------------------------------------------
+  // LOADING STATE
+  // --------------------------------------------------
+
+  if (loadingInitial) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="text-center">
+          <Loader2 className="mx-auto animate-spin text-blue-800" size={32} />
+          <p className="mt-3 text-sm text-slate-500">
+            Loading academic advising...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // --------------------------------------------------
+  // MAIN UI
+  // --------------------------------------------------
+
   return (
-    <div>
-        <main className="px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-7xl space-y-6">
-            {/* Page heading */}
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <button
-                onClick={exportAdvisees}
-                className="flex items-center justify-center gap-2 rounded-lg bg-blue-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-800"
-              >
-                <FileText size={17} />
-                Export Advisees
-              </button>
+    <main className="px-4 py-6 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-6">
+
+        {/* PAGE HEADING */}
+
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">
+              Academic Advising
+            </h1>
+            <p className="mt-1 text-sm text-slate-500">
+              Manage academic advising assignments and monitor student progress.
+            </p>
+          </div>
+
+          {hasAssignment && (
+            <button
+              onClick={() => {
+                loadAdvisees(assignmentId!, 1);
+                loadAssignmentDashboard(assignmentId!);
+              }}
+              disabled={loadingAdvisees}
+              className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              <RefreshCw
+                size={16}
+                className={loadingAdvisees ? "animate-spin" : ""}
+              />
+              Refresh
+            </button>
+          )}
+        </div>
+
+        {/* ERROR */}
+
+        {error && (
+          <div className="flex items-start justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <span>{error}</span>
+            <button
+              onClick={() => setError("")}
+              aria-label="Dismiss error"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
+
+        {/* NOTICE */}
+
+        {notice && (
+          <div className="flex items-start justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+            <span className="flex items-center gap-2">
+              <CheckCircle2 size={17} />
+              {notice}
+            </span>
+            <button
+              onClick={() => setNotice("")}
+              aria-label="Dismiss notification"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
+
+        {/* STAFF INFORMATION */}
+
+        {staff && (
+          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                  Logged-in Adviser
+                </p>
+                <h2 className="mt-1 text-lg font-bold text-slate-900">
+                  {staff.full_name}
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  {staff.staff_number} · {staff.email}
+                </p>
+              </div>
+
+              <div className="rounded-lg bg-blue-50 px-4 py-3">
+                <p className="text-xs text-blue-600">
+                  Current Academic Session
+                </p>
+                <p className="mt-1 font-semibold text-blue-900">
+                  {session?.name ?? "Not available"}
+                </p>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ASSIGNMENT CREATION */}
+
+        {!hasAssignment && (
+          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="mb-5 flex items-start gap-3">
+              <div className="rounded-lg bg-blue-50 p-3 text-blue-800">
+                <GraduationCap size={22} />
+              </div>
+
+              <div>
+                <h2 className="font-bold text-slate-900">
+                  Create Advising Assignment
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Select an academic level to assign yourself as its academic adviser for the current session.
+                </p>
+              </div>
             </div>
 
-            {/* Notice */}
-            {notice && (
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
-                <span className="flex items-center gap-2">
-                  <CheckCircle2 size={17} />
-                  {notice}
-                </span>
-                <button
-                  onClick={() => setNotice("")}
-                  aria-label="Dismiss notification"
-                >
-                  <X size={16} />
-                </button>
+            <form
+              onSubmit={handleCreateAssignment}
+              className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2"
+            >
+              <div>
+                <label className="mb-2 block text-sm font-medium text-slate-600">
+                  Academic Level
+                </label>
+
+                <div className="relative">
+                  <select
+                    value={academicLevel}
+                    onChange={(event) => setAcademicLevel(event.target.value)}
+                    required
+                    className="w-full appearance-none rounded-lg border border-slate-200 bg-white px-3 py-3 pr-9 text-sm text-slate-700 outline-none focus:border-blue-700"
+                  >
+                    {[100, 200, 300, 400, 500, 600].map((level) => (
+                      <option key={level} value={level}>
+                        {level} Level
+                      </option>
+                    ))}
+                  </select>
+
+                  <ChevronDown
+                    size={16}
+                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+                </div>
               </div>
+
+              <button
+                type="submit"
+                disabled={
+                  creatingAssignment ||
+                  !staff?.id ||
+                  !session?.id
+                }
+                className="flex items-center justify-center gap-2 rounded-lg bg-blue-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {creatingAssignment ? (
+                  <>
+                    <Loader2 size={17} className="animate-spin" />
+                    Creating Assignment...
+                  </>
+                ) : (
+                  <>
+                    <Plus size={17} />
+                    Create Assignment
+                  </>
+                )}
+              </button>
+            </form>
+
+            {!session && (
+              <p className="mt-3 text-sm text-red-600">
+                An active academic session was not returned by the staff dashboard.
+              </p>
             )}
+          </section>
+        )}
 
-            {/* Statistics */}
-            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-slate-500">Total Advisees</p>
-                    <h3 className="mt-2 text-2xl font-bold text-slate-900">
-                      {advisees.length}
-                    </h3>
-                  </div>
-                  <div className="rounded-lg bg-blue-50 p-3 text-blue-800">
-                    <Users size={21} />
-                  </div>
-                </div>
-                <p className="mt-3 text-xs text-slate-400">
-                  Students assigned to you
-                </p>
-              </div>
+        {/* ASSIGNMENT DASHBOARD */}
 
-              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-slate-500">Good Standing</p>
-                    <h3 className="mt-2 text-2xl font-bold text-green-700">
-                      {goodStanding}
-                    </h3>
-                  </div>
-                  <div className="rounded-lg bg-green-50 p-3 text-green-700">
-                    <CheckCircle2 size={21} />
-                  </div>
-                </div>
-                <p className="mt-3 text-xs text-slate-400">
-                  Students progressing well
-                </p>
-              </div>
+        {hasAssignment && (
+          <>
+            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
 
-              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-slate-500">Needs Attention</p>
-                    <h3 className="mt-2 text-2xl font-bold text-amber-600">
-                      {needsAttention}
-                    </h3>
-                  </div>
-                  <div className="rounded-lg bg-amber-50 p-3 text-amber-700">
-                    <AlertTriangle size={21} />
-                  </div>
-                </div>
-                <p className="mt-3 text-xs text-slate-400">
-                  Students requiring monitoring
-                </p>
-              </div>
+              {[
+                {
+                  label: "Total Advisees",
+                  value: dashboard.totalAdvisees,
+                  description: "Students assigned to you",
+                  icon: Users,
+                  color: "text-blue-800",
+                  bg: "bg-blue-50",
+                },
+                {
+                  label: "Good Standing",
+                  value: dashboard.goodStanding,
+                  description: "Students progressing well",
+                  icon: CheckCircle2,
+                  color: "text-green-700",
+                  bg: "bg-green-50",
+                },
+                {
+                  label: "Needs Attention",
+                  value: dashboard.needsAttention,
+                  description: "Students requiring monitoring",
+                  icon: AlertTriangle,
+                  color: "text-amber-700",
+                  bg: "bg-amber-50",
+                },
+                {
+                  label: "At Risk",
+                  value: dashboard.atRisk,
+                  description: "Students requiring intervention",
+                  icon: TrendingDown,
+                  color: "text-red-700",
+                  bg: "bg-red-50",
+                },
+                {
+                  label: "Not Assessed",
+                  value: dashboard.notAssessed,
+                  description: "Students without assessment",
+                  icon: GraduationCap,
+                  color: "text-slate-600",
+                  bg: "bg-slate-100",
+                },
+              ].map((item) => {
+                const Icon = item.icon;
 
-              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-slate-500">At Risk</p>
-                    <h3 className="mt-2 text-2xl font-bold text-red-600">
-                      {atRisk}
-                    </h3>
+                return (
+                  <div
+                    key={item.label}
+                    className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-slate-500">
+                          {item.label}
+                        </p>
+                        <h3 className={`mt-2 text-2xl font-bold ${item.color}`}>
+                          {item.value}
+                        </h3>
+                      </div>
+
+                      <div className={`rounded-lg p-3 ${item.bg} ${item.color}`}>
+                        <Icon size={21} />
+                      </div>
+                    </div>
+
+                    <p className="mt-3 text-xs text-slate-400">
+                      {item.description}
+                    </p>
                   </div>
-                  <div className="rounded-lg bg-red-50 p-3 text-red-700">
-                    <TrendingDown size={21} />
-                  </div>
-                </div>
-                <p className="mt-3 text-xs text-slate-400">
-                  Students requiring intervention
-                </p>
-              </div>
+                );
+              })}
             </section>
 
-            {/* Academic attention */}
-            {atRisk > 0 && (
+            {/* AT RISK NOTICE */}
+
+            {dashboard.atRisk > 0 && (
               <section className="flex flex-col justify-between gap-3 rounded-xl border border-red-100 bg-red-50 p-5 sm:flex-row sm:items-center">
                 <div className="flex items-start gap-3">
                   <div className="rounded-lg bg-white p-2 text-red-600">
                     <AlertTriangle size={20} />
                   </div>
+
                   <div>
                     <h3 className="font-semibold text-red-900">
                       Academic attention required
                     </h3>
                     <p className="mt-1 text-sm text-red-700">
-                      {atRisk} students in your advisee list are flagged as at risk.
+                      {dashboard.atRisk} students are flagged as at risk.
                       Review their academic records and arrange appropriate support.
                     </p>
                   </div>
@@ -664,768 +937,484 @@ export default function StaffAdvising() {
               </section>
             )}
 
-            {/* Tabs */}
-            <div className="flex gap-6 border-b border-slate-200">
-              <button
-                onClick={() => setActiveTab("overview")}
-                className={`border-b-2 px-1 pb-3 text-sm font-semibold transition ${
-                  activeTab === "overview"
-                    ? "border-blue-800 text-blue-800"
-                    : "border-transparent text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                Advisee Overview
-              </button>
+            {/* ADVISEE DIRECTORY */}
 
-              <button
-                onClick={() => setActiveTab("appointments")}
-                className={`flex items-center gap-2 border-b-2 px-1 pb-3 text-sm font-semibold transition ${
-                  activeTab === "appointments"
-                    ? "border-blue-800 text-blue-800"
-                    : "border-transparent text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                Appointments
-                <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs text-blue-800">
-                  {pendingAppointments.length}
-                </span>
-              </button>
-            </div>
+            <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <div>
+                  <h2 className="font-bold text-slate-900">
+                    Advisee Directory
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Academic performance and student information.
+                  </p>
+                </div>
 
-            {activeTab === "overview" ? (
-              <>
-                {/* Filters */}
-                <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <div className="mb-4 flex items-center gap-2">
-                    <Filter size={18} className="text-blue-800" />
-                    <h2 className="font-semibold text-slate-800">
-                      Find Advisees
-                    </h2>
+                <button
+                  onClick={exportAdvisees}
+                  disabled={!filteredAdvisees.length}
+                  className="flex items-center justify-center gap-2 rounded-lg bg-blue-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <FileText size={17} />
+                  Export Advisees
+                </button>
+              </div>
+
+              {/* FILTERS */}
+
+              <div className="mb-5 grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-slate-600">
+                    Search Student
+                  </label>
+
+                  <div className="relative">
+                    <Search
+                      size={17}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                    />
+
+                    <input
+                      value={searchTerm}
+                      onChange={(event) => setSearchTerm(event.target.value)}
+                      placeholder="Name or matric number..."
+                      className="w-full rounded-lg border border-slate-200 py-3 pl-10 pr-3 text-sm outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100"
+                    />
                   </div>
+                </div>
 
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                    <div>
-                      <label className="mb-2 block text-sm font-medium text-slate-600">
-                        Search Student
-                      </label>
-                      <div className="relative">
-                        <Search
-                          size={17}
-                          className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                        />
-                        <input
-                          value={searchTerm}
-                          onChange={(event) => setSearchTerm(event.target.value)}
-                          placeholder="Name or matric number..."
-                          className="w-full rounded-lg border border-slate-200 py-3 pl-10 pr-3 text-sm outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100"
-                        />
-                      </div>
-                    </div>
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-slate-600">
+                    Academic Level
+                  </label>
 
-                    <div>
-                      <label className="mb-2 block text-sm font-medium text-slate-600">
-                        Academic Level
-                      </label>
-                      <div className="relative">
-                        <select
-                          value={selectedLevel}
-                          onChange={(event) => setSelectedLevel(event.target.value)}
-                          className="w-full appearance-none rounded-lg border border-slate-200 bg-white px-3 py-3 pr-9 text-sm text-slate-700 outline-none focus:border-blue-700"
-                        >
-                          <option>All Levels</option>
-                          {levels.map((level) => (
-                            <option key={level}>{level}</option>
-                          ))}
-                        </select>
-                        <ChevronDown
-                          size={16}
-                          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
-                        />
-                      </div>
-                    </div>
+                  <div className="relative">
+                    <select
+                      value={selectedLevel}
+                      onChange={(event) => setSelectedLevel(event.target.value)}
+                      className="w-full appearance-none rounded-lg border border-slate-200 bg-white px-3 py-3 pr-9 text-sm text-slate-700 outline-none focus:border-blue-700"
+                    >
+                      <option>All Levels</option>
+                      {levels.map((level) => (
+                        <option key={level} value={level}>
+                          {level} Level
+                        </option>
+                      ))}
+                    </select>
 
-                    <div>
-                      <label className="mb-2 block text-sm font-medium text-slate-600">
-                        Academic Standing
-                      </label>
-                      <div className="relative">
-                        <select
-                          value={selectedStatus}
-                          onChange={(event) => setSelectedStatus(event.target.value)}
-                          className="w-full appearance-none rounded-lg border border-slate-200 bg-white px-3 py-3 pr-9 text-sm text-slate-700 outline-none focus:border-blue-700"
-                        >
-                          <option>All Status</option>
-                          <option>Good Standing</option>
-                          <option>Needs Attention</option>
-                          <option>At Risk</option>
-                        </select>
-                        <ChevronDown
-                          size={16}
-                          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
-                        />
-                      </div>
-                    </div>
+                    <ChevronDown
+                      size={16}
+                      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                    />
                   </div>
-                </section>
+                </div>
 
-                {/* Advisee table */}
-                <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-                  <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-center">
-                    <div>
-                      <h2 className="font-bold text-slate-900">
-                        Advisee Directory
-                      </h2>
-                      <p className="mt-1 text-sm text-slate-500">
-                        Academic performance and student information.
-                      </p>
-                    </div>
-                    <span className="w-fit rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800">
-                      {filteredAdvisees.length} Students
-                    </span>
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-slate-600">
+                    Academic Standing
+                  </label>
+
+                  <div className="relative">
+                    <select
+                      value={selectedStatus}
+                      onChange={(event) => setSelectedStatus(event.target.value)}
+                      className="w-full appearance-none rounded-lg border border-slate-200 bg-white px-3 py-3 pr-9 text-sm text-slate-700 outline-none focus:border-blue-700"
+                    >
+                      <option>All Status</option>
+                      <option>Good Standing</option>
+                      <option>Needs Attention</option>
+                      <option>At Risk</option>
+                      <option>Not Assessed</option>
+                    </select>
+
+                    <ChevronDown
+                      size={16}
+                      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                    />
                   </div>
+                </div>
+              </div>
 
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[900px] text-left text-sm">
-                      <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                        <tr>
-                          <th className="px-5 py-4 font-semibold">Student</th>
-                          <th className="px-4 py-4 font-semibold">Level</th>
-                          <th className="px-4 py-4 text-center font-semibold">CGPA</th>
-                          <th className="px-4 py-4 text-center font-semibold">Units</th>
-                          <th className="px-4 py-4 text-center font-semibold">Failed Courses</th>
-                          <th className="px-4 py-4 font-semibold">Academic Standing</th>
-                          <th className="px-5 py-4 text-center font-semibold">Action</th>
-                        </tr>
-                      </thead>
+              {/* TABLE */}
 
-                      <tbody className="divide-y divide-slate-100">
-                        {filteredAdvisees.map((student) => (
-                          <tr key={student.id} className="transition hover:bg-slate-50/80">
-                            <td className="px-5 py-4">
-                              <div className="flex items-center gap-3">
-                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-blue-800">
-                                  {getInitials(student)}
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[850px] text-left text-sm">
+                  <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                    <tr>
+                      <th className="px-5 py-4 font-semibold">Student</th>
+                      <th className="px-4 py-4 font-semibold">Level</th>
+                      <th className="px-4 py-4 text-center font-semibold">CGPA</th>
+                      <th className="px-4 py-4 font-semibold">Student Status</th>
+                      <th className="px-4 py-4 font-semibold">Academic Standing</th>
+                      <th className="px-5 py-4 text-center font-semibold">Action</th>
+                    </tr>
+                  </thead>
+
+                  <tbody className="divide-y divide-slate-100">
+                    {loadingAdvisees ? (
+                      <tr>
+                        <td colSpan={6} className="px-5 py-14 text-center">
+                          <Loader2
+                            size={26}
+                            className="mx-auto animate-spin text-blue-800"
+                          />
+                          <p className="mt-3 text-sm text-slate-500">
+                            Loading advisees...
+                          </p>
+                        </td>
+                      </tr>
+                    ) : (
+                      <>
+                        {filteredAdvisees.map((student) => {
+                          const standing = formatStanding(
+                            student.academicStanding
+                          );
+
+                          return (
+                            <tr
+                              key={student.studentId}
+                              className="transition hover:bg-slate-50/80"
+                            >
+                              <td className="px-5 py-4">
+                                <div className="flex items-center gap-3">
+                                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-blue-800">
+                                    {getInitials(student.fullName)}
+                                  </div>
+
+                                  <div>
+                                    <p className="font-semibold text-slate-800">
+                                      {student.fullName}
+                                    </p>
+                                    <p className="mt-0.5 text-xs text-slate-400">
+                                      {student.matricNumber}
+                                    </p>
+                                  </div>
                                 </div>
-                                <div>
-                                  <p className="font-semibold text-slate-800">
-                                    {student.firstName} {student.lastName}
-                                  </p>
-                                  <p className="mt-0.5 text-xs text-slate-400">
-                                    {student.matricNumber}
-                                  </p>
-                                </div>
-                              </div>
-                            </td>
+                              </td>
 
-                            <td className="px-4 py-4 text-slate-600">
-                              {student.level}
-                            </td>
+                              <td className="px-4 py-4 text-slate-600">
+                                {student.academicLevel}
+                              </td>
 
-                            <td className="px-4 py-4 text-center">
-                              <div className="font-bold text-slate-800">
-                                {student.cgpa.toFixed(2)}
-                              </div>
-                              <div className={`mt-1 inline-flex items-center gap-1 text-xs ${
-                                student.cgpa >= student.previousCgpa
-                                  ? "text-green-600"
-                                  : "text-red-600"
-                              }`}>
-                                {student.cgpa >= student.previousCgpa
-                                  ? <TrendingUp size={12} />
-                                  : <TrendingDown size={12} />}
-                                {Math.abs(student.cgpa - student.previousCgpa).toFixed(2)}
-                              </div>
-                            </td>
+                              <td className="px-4 py-4 text-center font-bold text-slate-800">
+                                {student.cgpa !== null
+                                  ? student.cgpa.toFixed(2)
+                                  : "—"}
+                              </td>
 
-                            <td className="px-4 py-4 text-center text-slate-600">
-                              {student.earnedUnits}/{student.registeredUnits}
-                            </td>
-
-                            <td className="px-4 py-4 text-center">
-                              <span className={`font-semibold ${
-                                student.failedCourses > 0
-                                  ? "text-red-600"
-                                  : "text-green-600"
-                              }`}>
-                                {student.failedCourses}
-                              </span>
-                            </td>
-
-                            <td className="px-4 py-4">
-                              <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[student.status]}`}>
+                              <td className="px-4 py-4 text-slate-600">
                                 {student.status}
-                              </span>
-                            </td>
+                              </td>
 
-                            <td className="px-5 py-4 text-center">
-                              <button
-                                onClick={() => {
-                                  setSelectedAdvisee(student);
-                                  setShowNoteForm(false);
-                                  setShowAppointmentForm(false);
-                                }}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-blue-800 transition hover:border-blue-200 hover:bg-blue-50"
-                              >
-                                <Eye size={14} />
-                                View
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
+                              <td className="px-4 py-4">
+                                <span
+                                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[standing]}`}
+                                >
+                                  {standing}
+                                </span>
+                              </td>
 
-                        {filteredAdvisees.length === 0 && (
+                              <td className="px-5 py-4 text-center">
+                                <button
+                                  onClick={() =>
+                                    openStudentProfile(student.studentId)
+                                  }
+                                  disabled={!student.studentId}
+                                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-blue-800 transition hover:border-blue-200 hover:bg-blue-50 disabled:opacity-50"
+                                >
+                                  <Eye size={14} />
+                                  View
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+
+                        {!filteredAdvisees.length && (
                           <tr>
-                            <td colSpan={7} className="px-5 py-14 text-center">
-                              <Users size={30} className="mx-auto mb-3 text-slate-300" />
-                              <p className="font-semibold text-slate-700">No advisees found</p>
+                            <td colSpan={6} className="px-5 py-14 text-center">
+                              <Users
+                                size={30}
+                                className="mx-auto mb-3 text-slate-300"
+                              />
+                              <p className="font-semibold text-slate-700">
+                                No advisees found
+                              </p>
                               <p className="mt-1 text-sm text-slate-400">
                                 Try changing your search or filters.
                               </p>
                             </td>
                           </tr>
                         )}
-                      </tbody>
-                    </table>
-                  </div>
+                      </>
+                    )}
+                  </tbody>
+                </table>
+              </div>
 
-                  <div className="border-t border-slate-100 px-5 py-4 text-sm text-slate-500">
-                    Showing {filteredAdvisees.length} of {advisees.length} advisees
-                  </div>
-                </section>
-              </>
-            ) : (
-              /* Appointments */
-              <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-                <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-center">
-                  <div>
-                    <h2 className="font-bold text-slate-900">
-                      Advising Appointments
-                    </h2>
-                    <p className="mt-1 text-sm text-slate-500">
-                      Review and manage your scheduled student meetings.
-                    </p>
-                  </div>
-                  <span className="w-fit rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800">
-                    {pendingAppointments.length} Upcoming
+              {/* PAGINATION */}
+
+              <div className="mt-4 flex flex-col justify-between gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center">
+                <p className="text-sm text-slate-500">
+                  Showing {advisees.length} records · {pagination.total} total advisees
+                </p>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() =>
+                      loadAdvisees(assignmentId!, pagination.page - 1)
+                    }
+                    disabled={
+                      loadingAdvisees ||
+                      pagination.page <= 1
+                    }
+                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                  >
+                    Previous
+                  </button>
+
+                  <span className="px-2 text-sm text-slate-500">
+                    Page {pagination.page} of {pagination.pages}
                   </span>
+
+                  <button
+                    onClick={() =>
+                      loadAdvisees(assignmentId!, pagination.page + 1)
+                    }
+                    disabled={
+                      loadingAdvisees ||
+                      pagination.page >= pagination.pages
+                    }
+                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            </section>
+          </>
+        )}
+
+        {/* STUDENT PROFILE LOADING */}
+
+        {loadingProfile && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+            <div className="rounded-xl bg-white p-6 text-center shadow-xl">
+              <Loader2
+                size={30}
+                className="mx-auto animate-spin text-blue-800"
+              />
+              <p className="mt-3 text-sm text-slate-600">
+                Loading student profile...
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* STUDENT PROFILE MODAL */}
+
+        {selectedAdvisee && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+            onClick={() => setSelectedAdvisee(null)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="advising-profile-title"
+              onClick={(event) => event.stopPropagation()}
+              className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
+                <div>
+                  <h2
+                    id="advising-profile-title"
+                    className="text-lg font-bold text-slate-900"
+                  >
+                    Student Advising Profile
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Academic information and performance.
+                  </p>
                 </div>
 
-                <div className="divide-y divide-slate-100">
-                  {allAppointments.length > 0 ? (
-                    allAppointments
-                      .sort((a, b) => a.date.localeCompare(b.date))
-                      .map((appointment) => (
-                        <div
-                          key={appointment.id}
-                          className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
-                        >
-                          <div className="flex items-start gap-3">
-                            <div className="rounded-lg bg-blue-50 p-3 text-blue-800">
-                              <CalendarDays size={20} />
-                            </div>
-                            <div>
-                              <h3 className="font-semibold text-slate-800">
-                                {appointment.purpose}
-                              </h3>
-                              <p className="mt-1 text-sm text-slate-500">
-                                {appointment.studentName}
-                              </p>
-                              <p className="mt-1 text-xs text-slate-400">
-                                {appointment.matricNumber}
-                              </p>
-                              <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                                <span className="flex items-center gap-1">
-                                  <CalendarDays size={13} />
-                                  {formatDate(appointment.date)}
-                                </span>
-                                <span className="flex items-center gap-1">
-                                  <Clock size={13} />
-                                  {appointment.time}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
+                <button
+                  onClick={() => setSelectedAdvisee(null)}
+                  className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"
+                  aria-label="Close profile"
+                >
+                  <X size={20} />
+                </button>
+              </div>
 
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                              appointment.status === "Scheduled"
-                                ? "bg-blue-50 text-blue-700"
-                                : appointment.status === "Completed"
-                                  ? "bg-green-50 text-green-700"
-                                  : "bg-slate-100 text-slate-500"
-                            }`}>
-                              {appointment.status}
-                            </span>
+              <div className="space-y-6 p-6">
+                <div className="flex flex-col gap-4 rounded-xl bg-slate-50 p-5 sm:flex-row sm:items-center">
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xl font-bold text-blue-900">
+                    {getInitials(
+                      selectedAdvisee.student?.full_name ?? ""
+                    )}
+                  </div>
 
-                            {appointment.status === "Scheduled" && (
-                              <button
-                                onClick={() =>
-                                  updateAppointmentStatus(
-                                    appointment.studentId,
-                                    appointment.id,
-                                    "Completed"
-                                  )
-                                }
-                                className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                              >
-                                Mark Completed
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      ))
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-xl font-bold text-slate-900">
+                      {selectedAdvisee.student?.full_name ?? "Student"}
+                    </h3>
+                    <p className="mt-1 text-sm text-slate-500">
+                      {selectedAdvisee.student?.matric_number ?? "No matric number"}
+                    </p>
+
+                    <span
+                      className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
+                        statusStyles[
+                          formatStanding(
+                            selectedAdvisee.academic_performance?.academic_standing
+                          )
+                        ]
+                      }`}
+                    >
+                      {formatStanding(
+                        selectedAdvisee.academic_performance?.academic_standing
+                      )}
+                    </span>
+                  </div>
+                </div>
+
+                <section>
+                  <h4 className="mb-3 text-sm font-bold text-slate-900">
+                    Academic Performance
+                  </h4>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="rounded-lg border border-slate-100 p-4">
+                      <p className="text-xs text-slate-400">Current CGPA</p>
+                      <p className="mt-2 text-2xl font-bold text-slate-800">
+                        {typeof selectedAdvisee.academic_performance?.cgpa === "number"
+                          ? selectedAdvisee.academic_performance.cgpa.toFixed(2)
+                          : "Not available"}
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-slate-100 p-4">
+                      <p className="text-xs text-slate-400">Academic Standing</p>
+                      <p className="mt-2 font-semibold text-slate-800">
+                        {formatStanding(
+                          selectedAdvisee.academic_performance?.academic_standing
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                </section>
+
+                <section>
+                  <h4 className="mb-3 text-sm font-bold text-slate-900">
+                    Student Information
+                  </h4>
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="flex items-start gap-3">
+                      <BookOpen
+                        size={17}
+                        className="mt-0.5 text-slate-400"
+                      />
+                      <div>
+                        <p className="text-xs text-slate-400">Academic Level</p>
+                        <p className="mt-1 text-sm font-medium text-slate-700">
+                          {selectedAdvisee.student?.academic_level ?? "Not available"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-3">
+                      <GraduationCap
+                        size={17}
+                        className="mt-0.5 text-slate-400"
+                      />
+                      <div>
+                        <p className="text-xs text-slate-400">Student Status</p>
+                        <p className="mt-1 text-sm font-medium text-slate-700">
+                          {selectedAdvisee.student?.status ?? "Not available"}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                <section>
+                  <h4 className="mb-3 text-sm font-bold text-slate-900">
+                    Academic History
+                  </h4>
+
+                  {Array.isArray(
+                    selectedAdvisee.academic_performance?.academic_history
+                  ) &&
+                  selectedAdvisee.academic_performance.academic_history.length > 0 ? (
+                    <div className="overflow-x-auto rounded-lg border border-slate-100">
+                      <pre className="max-h-72 overflow-auto p-4 text-xs text-slate-600">
+                        {JSON.stringify(
+                          selectedAdvisee.academic_performance.academic_history,
+                          null,
+                          2
+                        )}
+                      </pre>
+                    </div>
                   ) : (
-                    <div className="px-5 py-14 text-center">
-                      <CalendarDays size={30} className="mx-auto mb-3 text-slate-300" />
-                      <p className="font-semibold text-slate-700">No appointments yet</p>
-                      <p className="mt-1 text-sm text-slate-400">
-                        Appointments will appear here when scheduled from a student profile.
+                    <div className="rounded-lg border border-dashed border-slate-200 py-8 text-center">
+                      <BookOpen
+                        size={24}
+                        className="mx-auto mb-2 text-slate-300"
+                      />
+                      <p className="text-sm text-slate-500">
+                        No academic history was returned.
                       </p>
                     </div>
                   )}
-                </div>
-              </section>
-            )}
+                </section>
 
-            {/* Student advising profile modal */}
-            {selectedAdvisee && (
-              <div
-                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
-                onClick={() => setSelectedAdvisee(null)}
-              >
-                <div
-                  role="dialog"
-                  aria-modal="true"
-                  aria-labelledby="advising-profile-title"
-                  onClick={(event) => event.stopPropagation()}
-                  className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
-                >
-                  <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
-                    <div>
-                      <h2 id="advising-profile-title" className="text-lg font-bold text-slate-900">
-                        Student Advising Profile
-                      </h2>
-                      <p className="mt-1 text-sm text-slate-500">
-                        Academic information, advising history and appointments.
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => setSelectedAdvisee(null)}
-                      className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"
-                      aria-label="Close profile"
-                    >
-                      <X size={20} />
-                    </button>
-                  </div>
+                <section>
+                  <h4 className="mb-3 text-sm font-bold text-slate-900">
+                    Advising Metrics
+                  </h4>
 
-                  <div className="space-y-6 p-6">
-                    {/* Profile summary */}
-                    <div className="flex flex-col gap-4 rounded-xl bg-slate-50 p-5 sm:flex-row sm:items-center">
-                      <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xl font-bold text-blue-900">
-                        {getInitials(selectedAdvisee)}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <h3 className="text-xl font-bold text-slate-900">
-                          {selectedAdvisee.firstName} {selectedAdvisee.lastName}
-                        </h3>
-                        <p className="mt-1 text-sm text-slate-500">
-                          {selectedAdvisee.matricNumber}
-                        </p>
-                        <span className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[selectedAdvisee.status]}`}>
-                          {selectedAdvisee.status}
-                        </span>
-                      </div>
-                    </div>
+                  <pre className="max-h-72 overflow-auto rounded-lg border border-slate-100 bg-slate-50 p-4 text-xs text-slate-600">
+                    {JSON.stringify(
+                      selectedAdvisee.academic_performance?.advising_metrics ?? {},
+                      null,
+                      2
+                    )}
+                  </pre>
+                </section>
 
-                    {/* Academic summary */}
-                    <div>
-                      <h4 className="mb-3 text-sm font-bold text-slate-900">
-                        Academic Performance
-                      </h4>
-                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                        {[
-                          { label: "Current CGPA", value: selectedAdvisee.cgpa.toFixed(2) },
-                          { label: "Previous CGPA", value: selectedAdvisee.previousCgpa.toFixed(2) },
-                          { label: "Units Registered", value: selectedAdvisee.registeredUnits },
-                          { label: "Units Earned", value: selectedAdvisee.earnedUnits },
-                        ].map((item) => (
-                          <div key={item.label} className="rounded-lg border border-slate-100 p-3">
-                            <p className="text-xs text-slate-400">{item.label}</p>
-                            <p className="mt-2 text-xl font-bold text-slate-800">{item.value}</p>
-                          </div>
-                        ))}
-                      </div>
+                <section>
+                  <h4 className="mb-3 text-sm font-bold text-slate-900">
+                    Academic Summary
+                  </h4>
 
-                      <div className="mt-3 flex items-center justify-between rounded-lg bg-red-50 px-4 py-3">
-                        <span className="text-sm font-medium text-red-800">
-                          Failed Courses
-                        </span>
-                        <span className="font-bold text-red-700">
-                          {selectedAdvisee.failedCourses}
-                        </span>
-                      </div>
-                    </div>
+                  <pre className="max-h-72 overflow-auto rounded-lg border border-slate-100 bg-slate-50 p-4 text-xs text-slate-600">
+                    {JSON.stringify(
+                      selectedAdvisee.academic_performance?.summary ?? {},
+                      null,
+                      2
+                    )}
+                  </pre>
+                </section>
 
-                    {/* Student information */}
-                    <div>
-                      <h4 className="mb-3 text-sm font-bold text-slate-900">
-                        Student Information
-                      </h4>
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="flex items-start gap-3">
-                          <Mail size={17} className="mt-0.5 text-slate-400" />
-                          <div className="min-w-0">
-                            <p className="text-xs text-slate-400">Email</p>
-                            <p className="mt-1 break-all text-sm font-medium text-slate-700">
-                              {selectedAdvisee.email}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-start gap-3">
-                          <Phone size={17} className="mt-0.5 text-slate-400" />
-                          <div>
-                            <p className="text-xs text-slate-400">Phone</p>
-                            <p className="mt-1 text-sm font-medium text-slate-700">
-                              {selectedAdvisee.phone}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-start gap-3">
-                          <BookOpen size={17} className="mt-0.5 text-slate-400" />
-                          <div>
-                            <p className="text-xs text-slate-400">Department</p>
-                            <p className="mt-1 text-sm font-medium text-slate-700">
-                              {selectedAdvisee.department}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-start gap-3">
-                          <GraduationCap size={17} className="mt-0.5 text-slate-400" />
-                          <div>
-                            <p className="text-xs text-slate-400">Programme / Level</p>
-                            <p className="mt-1 text-sm font-medium text-slate-700">
-                              {selectedAdvisee.programme} · {selectedAdvisee.level}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Advising notes */}
-                    <div className="border-t border-slate-100 pt-5">
-                      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <h4 className="text-sm font-bold text-slate-900">
-                            Advising Notes
-                          </h4>
-                          <p className="mt-1 text-xs text-slate-400">
-                            Record discussions and academic recommendations.
-                          </p>
-                        </div>
-                        <button
-                          onClick={() => {
-                            setShowNoteForm((previous) => !previous);
-                            setShowAppointmentForm(false);
-                          }}
-                          className="flex items-center gap-2 rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-50"
-                        >
-                          <Plus size={15} />
-                          Add Note
-                        </button>
-                      </div>
-
-                      {showNoteForm && (
-                        <div className="mb-5 space-y-3 rounded-xl border border-blue-100 bg-blue-50/50 p-4">
-                          <div>
-                            <label className="mb-1.5 block text-xs font-semibold text-slate-600">
-                              Discussion Topic
-                            </label>
-                            <input
-                              value={noteForm.topic}
-                              onChange={(event) =>
-                                setNoteForm({ ...noteForm, topic: event.target.value })
-                              }
-                              placeholder="e.g. Academic performance review"
-                              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-700"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="mb-1.5 block text-xs font-semibold text-slate-600">
-                              Discussion Notes
-                            </label>
-                            <textarea
-                              rows={3}
-                              value={noteForm.note}
-                              onChange={(event) =>
-                                setNoteForm({ ...noteForm, note: event.target.value })
-                              }
-                              placeholder="Record the key points discussed..."
-                              className="w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-700"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="mb-1.5 block text-xs font-semibold text-slate-600">
-                              Recommendations
-                            </label>
-                            <textarea
-                              rows={2}
-                              value={noteForm.recommendation}
-                              onChange={(event) =>
-                                setNoteForm({
-                                  ...noteForm,
-                                  recommendation: event.target.value,
-                                })
-                              }
-                              placeholder="What should the student do next?"
-                              className="w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-700"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="mb-1.5 block text-xs font-semibold text-slate-600">
-                              Follow-up Action
-                            </label>
-                            <input
-                              value={noteForm.followUp}
-                              onChange={(event) =>
-                                setNoteForm({ ...noteForm, followUp: event.target.value })
-                              }
-                              placeholder="e.g. Review progress in four weeks"
-                              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-700"
-                            />
-                          </div>
-
-                          <div className="flex justify-end gap-2">
-                            <button
-                              onClick={() => setShowNoteForm(false)}
-                              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600"
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              onClick={saveNote}
-                              className="rounded-lg bg-blue-900 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800"
-                            >
-                              Save Note
-                            </button>
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="space-y-3">
-                        {selectedAdvisee.notes.length ? (
-                          selectedAdvisee.notes.map((note) => (
-                            <div key={note.id} className="rounded-lg border border-slate-100 p-4">
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <h5 className="text-sm font-semibold text-slate-800">
-                                  {note.topic}
-                                </h5>
-                                <span className="text-xs text-slate-400">
-                                  {formatDate(note.date)}
-                                </span>
-                              </div>
-                              <p className="mt-3 text-sm leading-6 text-slate-600">
-                                {note.note}
-                              </p>
-                              <div className="mt-3 rounded-lg bg-slate-50 p-3">
-                                <p className="text-xs font-semibold text-slate-500">
-                                  Recommendation
-                                </p>
-                                <p className="mt-1 text-sm text-slate-700">
-                                  {note.recommendation}
-                                </p>
-                              </div>
-                              <p className="mt-3 text-xs text-slate-500">
-                                <span className="font-semibold">Follow-up:</span>{" "}
-                                {note.followUp}
-                              </p>
-                            </div>
-                          ))
-                        ) : (
-                          <div className="rounded-lg border border-dashed border-slate-200 py-8 text-center">
-                            <MessageSquare size={24} className="mx-auto mb-2 text-slate-300" />
-                            <p className="text-sm font-medium text-slate-600">
-                              No advising notes yet
-                            </p>
-                            <p className="mt-1 text-xs text-slate-400">
-                              Add a note after your next advising discussion.
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Appointments */}
-                    <div className="border-t border-slate-100 pt-5">
-                      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <h4 className="text-sm font-bold text-slate-900">
-                            Appointments
-                          </h4>
-                          <p className="mt-1 text-xs text-slate-400">
-                            Manage advising meetings with this student.
-                          </p>
-                        </div>
-                        <button
-                          onClick={() => {
-                            setShowAppointmentForm((previous) => !previous);
-                            setShowNoteForm(false);
-                          }}
-                          className="flex items-center gap-2 rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-50"
-                        >
-                          <Plus size={15} />
-                          Schedule Meeting
-                        </button>
-                      </div>
-
-                      {showAppointmentForm && (
-                        <div className="mb-5 space-y-3 rounded-xl border border-blue-100 bg-blue-50/50 p-4">
-                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div>
-                              <label className="mb-1.5 block text-xs font-semibold text-slate-600">
-                                Meeting Date
-                              </label>
-                              <input
-                                type="date"
-                                min={new Date().toISOString().slice(0, 10)}
-                                value={appointmentForm.date}
-                                onChange={(event) =>
-                                  setAppointmentForm({
-                                    ...appointmentForm,
-                                    date: event.target.value,
-                                  })
-                                }
-                                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-700"
-                              />
-                            </div>
-
-                            <div>
-                              <label className="mb-1.5 block text-xs font-semibold text-slate-600">
-                                Meeting Time
-                              </label>
-                              <input
-                                type="time"
-                                value={appointmentForm.time}
-                                onChange={(event) =>
-                                  setAppointmentForm({
-                                    ...appointmentForm,
-                                    time: event.target.value,
-                                  })
-                                }
-                                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-700"
-                              />
-                            </div>
-                          </div>
-
-                          <div>
-                            <label className="mb-1.5 block text-xs font-semibold text-slate-600">
-                              Meeting Purpose
-                            </label>
-                            <input
-                              value={appointmentForm.purpose}
-                              onChange={(event) =>
-                                setAppointmentForm({
-                                  ...appointmentForm,
-                                  purpose: event.target.value,
-                                })
-                              }
-                              placeholder="e.g. Academic progress review"
-                              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-700"
-                            />
-                          </div>
-
-                          <div className="flex justify-end gap-2">
-                            <button
-                              onClick={() => setShowAppointmentForm(false)}
-                              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600"
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              onClick={saveAppointment}
-                              className="rounded-lg bg-blue-900 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800"
-                            >
-                              Schedule Meeting
-                            </button>
-                          </div>
-                        </div>
-                      )}
-
-                      {selectedAdvisee.appointments.length ? (
-                        <div className="space-y-2">
-                          {selectedAdvisee.appointments.map((appointment) => (
-                            <div
-                              key={appointment.id}
-                              className="flex flex-col justify-between gap-3 rounded-lg border border-slate-100 p-3 sm:flex-row sm:items-center"
-                            >
-                              <div>
-                                <p className="text-sm font-semibold text-slate-800">
-                                  {appointment.purpose}
-                                </p>
-                                <p className="mt-1 text-xs text-slate-500">
-                                  {formatDate(appointment.date)} · {appointment.time}
-                                </p>
-                              </div>
-
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                                  appointment.status === "Scheduled"
-                                    ? "bg-blue-50 text-blue-700"
-                                    : appointment.status === "Completed"
-                                      ? "bg-green-50 text-green-700"
-                                      : "bg-slate-100 text-slate-500"
-                                }`}>
-                                  {appointment.status}
-                                </span>
-
-                                {appointment.status === "Scheduled" && (
-                                  <button
-                                    onClick={() =>
-                                      updateAppointmentStatus(
-                                        selectedAdvisee.id,
-                                        appointment.id,
-                                        "Completed"
-                                      )
-                                    }
-                                    className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                                  >
-                                    Mark Completed
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="rounded-lg border border-dashed border-slate-200 py-8 text-center">
-                          <CalendarDays size={24} className="mx-auto mb-2 text-slate-300" />
-                          <p className="text-sm font-medium text-slate-600">
-                            No appointments scheduled
-                          </p>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex justify-end border-t border-slate-100 pt-5">
-                      <button
-                        onClick={() => setSelectedAdvisee(null)}
-                        className="rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800"
-                      >
-                        Close Profile
-                      </button>
-                    </div>
-                  </div>
+                <div className="flex justify-end border-t border-slate-100 pt-5">
+                  <button
+                    onClick={() => setSelectedAdvisee(null)}
+                    className="rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800"
+                  >
+                    Close Profile
+                  </button>
                 </div>
               </div>
-            )}
-
-            <footer className="pb-4 pt-2 text-center text-xs text-slate-400">
-              EduNova Staff Portal © {new Date().getFullYear()}. All rights reserved.
-            </footer>
+            </div>
           </div>
-        </main>
+        )}
+
+        <footer className="pb-4 pt-2 text-center text-xs text-slate-400">
+          EduNova Staff Portal © {new Date().getFullYear()}. All rights reserved.
+        </footer>
       </div>
+    </main>
   );
 }

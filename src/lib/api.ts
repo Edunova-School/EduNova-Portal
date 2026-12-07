@@ -857,3 +857,286 @@ export const exportStaffCourseResults = (courseOfferingId: string) => {
     }
   );
 };
+
+export const getStaffStudents = () =>
+  apiFetch("/staffs/students", {
+    method: "GET",
+  });
+
+export const assignAcademicAdviser = (payload: {
+  staff_id: string;
+  academic_level: number;
+  academic_session_id: string;
+}) =>
+  apiFetch("/staffs/academic-advising/assign", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+
+export const getAdvisingAssignmentAdvisees = (
+  assignmentId: string,
+  page = 1,
+  perPage = 10,
+  search = ""
+) => {
+  const params = new URLSearchParams({
+    page: String(page),
+    per_page: String(perPage),
+  });
+
+  if (search.trim()) {
+    params.set("search", search.trim());
+  }
+
+  return apiFetch(
+    `/staffs/academic-advising/assignments/${encodeURIComponent(
+      assignmentId
+    )}/advisees?${params.toString()}`,
+    {
+      method: "GET",
+    }
+  );
+};
+
+export const getAdvisingAssignmentDashboard = (
+  assignmentId: string
+) =>
+  apiFetch(
+    `/staffs/academic-advising/assignments/${encodeURIComponent(
+      assignmentId
+    )}/dashboard`,
+    {
+      method: "GET",
+    }
+  );
+
+export const getAdviseeDetails = (
+  assignmentId: string,
+  studentId: string
+) =>
+  apiFetch(
+    `/staffs/academic-advising/assignments/${encodeURIComponent(
+      assignmentId
+    )}/advisees/${encodeURIComponent(studentId)}`,
+    {
+      method: "GET",
+    }
+  );
+export interface AssignAcademicAdviserPayload {
+  staff_id: string;
+  academic_level: number;
+  academic_session_id: string;
+}
+
+export type StaffResourceType =
+  | "LECTURE_NOTES"
+  | "SLIDES"
+  | "COURSE_OUTLINE"
+  | "PAST_QUESTIONS"
+  | "REFERENCE_MATERIAL"
+  | "OTHER";
+
+export type StaffResourceVisibility = "SHARED" | "PRIVATE";
+
+export interface StaffResourceUploadData {
+  title: string;
+  description?: string;
+  course_offering_id: string;
+  resource_type: StaffResourceType;
+  visibility?: StaffResourceVisibility;
+  file: File;
+}
+
+export interface StaffResourceFilters {
+  search?: string;
+  course_offering_id?: string;
+  resource_type?: StaffResourceType;
+  visibility?: StaffResourceVisibility;
+  page?: number;
+  per_page?: number;
+}
+
+export interface StaffResourceUpdateData {
+  title?: string;
+  description?: string;
+  resource_type?: StaffResourceType;
+  visibility?: StaffResourceVisibility;
+}
+
+export const uploadStaffResource = (
+  resource: StaffResourceUploadData
+): Promise<any> => {
+  const formData = new FormData();
+
+  formData.append("title", resource.title);
+  formData.append("course_offering_id", resource.course_offering_id);
+  formData.append("resource_type", resource.resource_type);
+  formData.append("file", resource.file);
+
+  if (resource.description) {
+    formData.append("description", resource.description);
+  }
+
+  if (resource.visibility) {
+    formData.append("visibility", resource.visibility);
+  }
+
+  return apiFetch("/staffs/academic-resources/", {
+    method: "POST",
+    body: formData,
+  });
+};
+
+export const getStaffResources = (
+  filters: StaffResourceFilters = {}
+): Promise<any> => {
+  const params = new URLSearchParams();
+
+  if (filters.search) {
+    params.set("search", filters.search);
+  }
+
+  if (filters.course_offering_id) {
+    params.set("course_offering_id", filters.course_offering_id);
+  }
+
+  if (filters.resource_type) {
+    params.set("resource_type", filters.resource_type);
+  }
+
+  if (filters.visibility) {
+    params.set("visibility", filters.visibility);
+  }
+
+  if (filters.page !== undefined) {
+    params.set("page", String(filters.page));
+  }
+
+  if (filters.per_page !== undefined) {
+    params.set("per_page", String(filters.per_page));
+  }
+
+  const query = params.toString();
+
+  return apiFetch(
+    `/staffs/academic-resources${query ? `?${query}` : ""}`,
+    { method: "GET" }
+  );
+};
+
+export const getStaffResource = (resourceId: string): Promise<any> => {
+  return apiFetch(`/staffs/academic-resources/${resourceId}`, {
+    method: "GET",
+  });
+};
+
+export const updateStaffResource = (
+  resourceId: string,
+  updates: StaffResourceUpdateData
+): Promise<any> => {
+  return apiFetch(`/staffs/academic-resources/${resourceId}`, {
+    method: "PATCH",
+    body: JSON.stringify(updates),
+  });
+};
+
+export const deleteStaffResource = (
+  resourceId: string
+): Promise<any> => {
+  return apiFetch(`/staffs/academic-resources/${resourceId}`, {
+    method: "DELETE",
+  });
+};
+
+export const getStaffResourceDownloadUrl = (
+  resourceId: string
+): Promise<any> => {
+  return apiFetch(
+    `/staffs/academic-resources/${resourceId}/download`,
+    { method: "GET" }
+  );
+};
+
+export interface StaffProfilePersonalUpdate {
+  middle_name?: string;
+  gender?: string;
+  date_of_birth?: string;
+  phone_number?: string;
+  alternative_phone?: string;
+}
+
+export interface StaffEmergencyContactUpdate {
+  contact_name?: string;
+  relationship_to_staff?: string;
+  phone_number?: string;
+  alternative_phone?: string;
+  address?: string;
+}
+
+export interface StaffQualificationPayload {
+  qualification: string;
+  field_of_study: string;
+  institution: string;
+  year_obtained: number;
+}
+
+export const getStaffProfile = () =>
+  apiFetch("/staffs/profile", {
+    method: "GET",
+  });
+
+export const updateStaffPersonalInformation = (
+  payload: StaffProfilePersonalUpdate
+) =>
+  apiFetch("/staffs/profile/personal", {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+
+// PATCH /staffs/profile/emergency-contact
+export const updateStaffEmergencyContact = (
+  payload: StaffEmergencyContactUpdate
+) =>
+  apiFetch("/staffs/profile/emergency-contact", {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+
+// GET /staffs/profile/qualifications
+export const getStaffQualifications = () =>
+  apiFetch("/staffs/profile/qualifications", {
+    method: "GET",
+  });
+
+// POST /staffs/profile/qualifications
+export const addStaffQualification = (
+  payload: StaffQualificationPayload
+) =>
+  apiFetch("/staffs/profile/qualifications", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+
+// PATCH /staffs/profile/qualifications/{qualification_id}
+export const updateStaffQualification = (
+  qualificationId: string,
+  payload: Partial<StaffQualificationPayload>
+) =>
+  apiFetch(
+    `/staffs/profile/qualifications/${encodeURIComponent(qualificationId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }
+  );
+
+// DELETE /staffs/profile/qualifications/{qualification_id}
+export const deleteStaffQualification = (
+  qualificationId: string
+) =>
+  apiFetch(
+    `/staffs/profile/qualifications/${encodeURIComponent(qualificationId)}`,
+    {
+      method: "DELETE",
+    }
+  );
