@@ -6,16 +6,15 @@ import {
   GraduationCap,
   AlertTriangle,
   ChevronDown,
-  Filter,
+  
   Eye,
   X,
   BookOpen,
-  TrendingUp,
+  
   TrendingDown,
   CheckCircle2,
   Plus,
   FileText,
-  Mail,
   Loader2,
   RefreshCw,
   ArrowUpRight,
@@ -28,10 +27,6 @@ import {
   getAdvisingAssignmentDashboard,
   getAdviseeDetails,
 } from "../../lib/api";
-
-// --------------------------------------------------
-// TYPES
-// --------------------------------------------------
 
 type AcademicStatus =
   | "Good Standing"

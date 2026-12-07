@@ -141,11 +141,6 @@ const [statuses, setStatuses] = useState<string[]>([]);
     });
   }, [students, searchTerm, selectedCourse, selectedLevel, selectedStatus]);
 
-  const activeStudents = students.filter(
-    (student) => student.status === "Active"
-  ).length;
-
-
   const exportStudents = () => {
     const headers = [
       "First Name",
