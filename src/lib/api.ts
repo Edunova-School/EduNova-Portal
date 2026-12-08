@@ -1140,3 +1140,26 @@ export const deleteStaffQualification = (
       method: "DELETE",
     }
   );
+// Verify staff invitation email
+export const verifyStaffEmail = (token: string) =>
+  apiFetch("/auth/staff/verify-email", {
+    method: "POST",
+    auth: false,
+    body: JSON.stringify({ token }),
+  });
+
+// Set password after email verification
+export const setStaffPassword = (
+  token: string,
+  newPassword: string,
+  confirmPassword: string
+) =>
+  apiFetch("/auth/staff/set-password", {
+    method: "POST",
+    auth: false,
+    body: JSON.stringify({
+      token,
+      new_password: newPassword,
+      confirm_password: confirmPassword,
+    }),
+  });

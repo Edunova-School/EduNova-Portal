@@ -12,6 +12,7 @@ import RateLecturer from "./pages/rateLecturer";
 import Fees from "./pages/fees";
 
 import ProtectedRoute from "./components/ProtectedRoute";
+import StaffVerifyEmail from "./pages/staff/StaffVerifyEmail";
 
 // Staff pages
 import StaffDashboard from "./pages/staff/StaffDashboard";
@@ -29,6 +30,7 @@ function App() {
     <Routes>
       {/* Public routes */}
       <Route path="/" element={<Login />} />
+      <Route path="/staff/verify-email" element={<StaffVerifyEmail />} />
 
       {/* Student portal */}
       <Route element={<ProtectedRoute allowedRoles={["student"]} />}>
