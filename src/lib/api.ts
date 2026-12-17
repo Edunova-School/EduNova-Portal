@@ -237,10 +237,20 @@ export async function login(
 // LOGOUT
 // --------------------
 
-export function logout() {
-  // The staff logout endpoint has not yet been specified,
-  // so this currently clears the local session only.
-  clearToken();
+export async function logout() {
+  try {
+    const response = await apiFetch("/auth/logout", {
+      method: "POST",
+      auth: true,
+    });
+
+    clearToken();
+    window.dispatchEvent(new Event("auth:session-expired"));
+
+    return response;
+  } catch (error) {
+    throw error;
+  }
 }
 
 // --------------------
